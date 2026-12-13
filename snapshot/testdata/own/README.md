@@ -1,12 +1,3 @@
-# Own test shaders
+# Local WGSL tests
 
-WGSL shaders written for this project, not taken from Rust naga. They cover
-cases the upstream corpus does not (storage read-modify-write patterns,
-pointer dereferences, basic pipeline shapes used as regression tests).
-
-They go through the same pipeline as the Rust corpus — golden snapshots
-(`../golden/`), SPIR-V validation, DXIL validation — but do not count toward
-Rust parity. Rust naga output exists only for `ptr-deref-test`
-(`../rust-derived/`).
-
-Add new shaders here, not under `../rust/`.
+Add original regression shaders to [in](in). They share [snapshots](../golden) and SPIR-V and DXIL checks with the Rust corpus but do not count toward parity. Only `ptr-deref-test` has [Rust reference output](../rust-derived).
