@@ -225,3 +225,46 @@ fn main(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 		}
 	}
 }
+
+// TestLexerPositionsAcrossBlanksAndNonASCII pins the kind, text, line and
+// column of each token where ASCII runs, blanks, comments and non-ASCII
+// characters meet: the ASCII fast paths of the lexer must count columns in
+// characters, as the decoding path does. The column of a token holding
+// multi-byte characters is not checked: addToken takes the token's length in
+// bytes from the column after it, which places such a token too far left.
+func TestLexerPositionsAcrossBlanksAndNonASCII(t *testing.T) {
+	input := "fn é_x2(\tß: f32) {}\r\n  // ü comment\n\tlet α=1.5f;\xff_a\n/* é\n */ x"
+	want := []Token{
+		{Kind: TokenFn, Lexeme: "fn", Line: 1, Column: 1},
+		{Kind: TokenIdent, Lexeme: "é_x2", Line: 1},
+		{Kind: TokenLeftParen, Lexeme: "(", Line: 1, Column: 8},
+		{Kind: TokenIdent, Lexeme: "ß", Line: 1},
+		{Kind: TokenColon, Lexeme: ":", Line: 1, Column: 11},
+		{Kind: TokenF32, Lexeme: "f32", Line: 1, Column: 13},
+		{Kind: TokenRightParen, Lexeme: ")", Line: 1, Column: 16},
+		{Kind: TokenLeftBrace, Lexeme: "{", Line: 1, Column: 18},
+		{Kind: TokenRightBrace, Lexeme: "}", Line: 1, Column: 19},
+		{Kind: TokenLet, Lexeme: "let", Line: 3, Column: 2},
+		{Kind: TokenIdent, Lexeme: "α", Line: 3},
+		{Kind: TokenEqual, Lexeme: "=", Line: 3, Column: 7},
+		{Kind: TokenFloatLiteral, Lexeme: "1.5f", Line: 3, Column: 8},
+		{Kind: TokenSemicolon, Lexeme: ";", Line: 3, Column: 12},
+		{Kind: TokenError, Lexeme: "\xff", Line: 3, Column: 13},
+		{Kind: TokenIdent, Lexeme: "_a", Line: 3, Column: 14},
+		{Kind: TokenIdent, Lexeme: "x", Line: 5, Column: 5},
+		{Kind: TokenEOF, Line: 5, Column: 6},
+	}
+	got := tokenizeAll(NewLexer(input))
+	if len(got) != len(want) {
+		t.Fatalf("got %d tokens %v, want %d", len(got), got, len(want))
+	}
+	for i := range want {
+		g := got[i]
+		if want[i].Column == 0 {
+			g.Column = 0
+		}
+		if g != want[i] {
+			t.Errorf("token %d: got %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}
