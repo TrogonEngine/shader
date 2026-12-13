@@ -99,6 +99,7 @@ func (l *Lowerer) enterModuleConstContext() functionState {
 		l.moduleEval = &consteval.Evaluator{Module: l.module, Arena: arena, Types: arena, Behavior: consteval.BehaviorConst}
 	}
 	a := l.moduleConstArena
+	nested := l.currentFunc == a
 	// Global variable and override initializers are still appended to
 	// Module.GlobalExpressions outside this context (TECH-GE-002); the
 	// typifier types them as they are asked for.
@@ -106,20 +107,71 @@ func (l *Lowerer) enterModuleConstContext() functionState {
 
 	l.currentFunc = a
 	l.currentExprIdx = index32[ir.ExpressionHandle](len(a.Expressions))
-	l.locals = map[string]ir.ExpressionHandle{}
-	l.localDecls = map[string]parser.Span{}
-	l.usedLocals = map[string]bool{}
-	l.localConsts = map[string]bool{}
-	l.localIsVar = map[string]bool{}
-	l.localIsPtr = map[string]bool{}
-	l.localAbstractASTs = map[string]parser.Expr{}
+	if nested || l.moduleConstMaps.locals == nil {
+		// Entered from the context itself, the maps in use are the outer
+		// entry's, to be restored as they are: this entry gets its own.
+		m := newConstContextMaps()
+		if !nested {
+			l.moduleConstMaps = m
+		}
+		l.useConstContextMaps(m)
+	} else {
+		// Every module-scope const-expression starts with the same empty
+		// maps; clearing them keeps their memory for the next one.
+		m := l.moduleConstMaps
+		clear(m.locals)
+		clear(m.localDecls)
+		clear(m.usedLocals)
+		clear(m.localConsts)
+		clear(m.localIsVar)
+		clear(m.localIsPtr)
+		clear(m.localAbstractASTs)
+		clear(m.globalExprCache)
+		l.useConstContextMaps(m)
+	}
 	l.scopeStack = nil
 	l.isInsideLoop = false
 	l.isStatement = false
 	l.emitStateStart = nil
 	l.currentEmitTarget = nil
-	l.globalExprCache = map[ir.GlobalVariableHandle]ir.ExpressionHandle{}
 	return saved
+}
+
+// constContextMaps are the per-function maps of the module const context,
+// empty at each entry.
+type constContextMaps struct {
+	locals            map[string]ir.ExpressionHandle
+	localDecls        map[string]parser.Span
+	usedLocals        map[string]bool
+	localConsts       map[string]bool
+	localIsVar        map[string]bool
+	localIsPtr        map[string]bool
+	localAbstractASTs map[string]parser.Expr
+	globalExprCache   map[ir.GlobalVariableHandle]ir.ExpressionHandle
+}
+
+func newConstContextMaps() constContextMaps {
+	return constContextMaps{
+		locals:            map[string]ir.ExpressionHandle{},
+		localDecls:        map[string]parser.Span{},
+		usedLocals:        map[string]bool{},
+		localConsts:       map[string]bool{},
+		localIsVar:        map[string]bool{},
+		localIsPtr:        map[string]bool{},
+		localAbstractASTs: map[string]parser.Expr{},
+		globalExprCache:   map[ir.GlobalVariableHandle]ir.ExpressionHandle{},
+	}
+}
+
+func (l *Lowerer) useConstContextMaps(m constContextMaps) {
+	l.locals = m.locals
+	l.localDecls = m.localDecls
+	l.usedLocals = m.usedLocals
+	l.localConsts = m.localConsts
+	l.localIsVar = m.localIsVar
+	l.localIsPtr = m.localIsPtr
+	l.localAbstractASTs = m.localAbstractASTs
+	l.globalExprCache = m.globalExprCache
 }
 
 func (l *Lowerer) leaveModuleConstContext(saved functionState) {

@@ -73,6 +73,9 @@ type Lowerer struct {
 	// evaluator; see const_context.go.
 	moduleConstArena *ir.Function
 	moduleEval       *consteval.Evaluator
+	// moduleConstMaps are the maps the module const context lowers with,
+	// made on its first entry and cleared at each one.
+	moduleConstMaps constContextMaps
 
 	// exprTypes types the expressions of each function being lowered, the
 	// module const arena among them, as they are needed (Rust's
@@ -182,25 +185,28 @@ func lowerImpl(ast *parser.Module, source string) (*LowerResult, error) {
 		mod.Overrides = make([]ir.Override, 0, nOverrides)
 	}
 
+	// The maps are sized by the declarations that fill them, or not at all:
+	// a map made with no size, or one of 8 or fewer, allocates nothing until
+	// its first entry, where a larger size allocates its table at once.
 	l := &Lowerer{
 		module:            mod,
 		source:            source,
 		registry:          registry.NewTypeRegistryWithCap(estTypes),
-		types:             make(map[string]ir.TypeHandle, 16),
-		globals:           make(map[string]ir.GlobalVariableHandle, max(nGlobals, 8)),
-		locals:            make(map[string]ir.ExpressionHandle, 16),
-		moduleConstants:   make(map[string]ir.ConstantHandle, max(nConsts, 16)),
-		moduleOverrides:   make(map[string]ir.OverrideHandle, max(nOverrides, 8)),
-		inlineConstants:   make(map[string]ir.LiteralValue, 32),
+		types:             make(map[string]ir.TypeHandle),
+		globals:           make(map[string]ir.GlobalVariableHandle, nGlobals),
+		locals:            make(map[string]ir.ExpressionHandle),
+		moduleConstants:   make(map[string]ir.ConstantHandle, nConsts),
+		moduleOverrides:   make(map[string]ir.OverrideHandle, nOverrides),
+		inlineConstants:   make(map[string]ir.LiteralValue),
 		functions:         make(map[string]ir.FunctionHandle, nFuncs),
-		entryPointFuncs:   make(map[string]bool, 4),
-		funcMustUse:       make(map[string]bool, 4),
-		localDecls:        make(map[string]parser.Span, 16),
-		usedLocals:        make(map[string]bool, 16),
-		localConsts:       make(map[string]bool, 4),
-		localIsVar:        make(map[string]bool, 16),
-		localIsPtr:        make(map[string]bool, 4),
-		localAbstractASTs: make(map[string]parser.Expr, 4),
+		entryPointFuncs:   make(map[string]bool),
+		funcMustUse:       make(map[string]bool),
+		localDecls:        make(map[string]parser.Span),
+		usedLocals:        make(map[string]bool),
+		localConsts:       make(map[string]bool),
+		localIsVar:        make(map[string]bool),
+		localIsPtr:        make(map[string]bool),
+		localAbstractASTs: make(map[string]parser.Expr),
 	}
 
 	// Process enable directives.
