@@ -225,11 +225,7 @@ type wrappedBinaryOp struct {
 
 // NewBackend creates a new SPIR-V backend.
 func NewBackend(options Options) *Backend {
-	if options.Version == (Version{}) {
-		options.Version = Version1_0
-	}
-	return &Backend{
-		options:               options,
+	b := &Backend{
 		typeIDs:               make(map[ir.TypeHandle]uint32, 16),
 		constantIDs:           make(map[ir.ConstantHandle]uint32, 16),
 		globalIDs:             make(map[ir.GlobalVariableHandle]uint32, 4),
@@ -266,6 +262,17 @@ func NewBackend(options Options) *Backend {
 		fragDepthRangeEPs:     make(map[int]bool),
 		fragDepthRangeGlobals: make(map[ir.GlobalVariableHandle]bool),
 	}
+	b.setOptions(options)
+	return b
+}
+
+// setOptions sets the options the next Compile uses, SPIR-V 1.0 when they
+// name no version.
+func (b *Backend) setOptions(options Options) {
+	if options.Version == (Version{}) {
+		options.Version = Version1_0
+	}
+	b.options = options
 }
 
 // Reset clears all state in the Backend without deallocating.
@@ -278,6 +285,13 @@ func NewBackend(options Options) *Backend {
 func (b *Backend) Reset() {
 	b.module = nil
 	b.versionErr = nil
+	b.typifiers = nil
+	b.globalExprFn = nil
+	b.globalTypes = nil
+	b.epIndex = entrypoint.All
+	b.filter = nil
+	clear(b.globalExprs)
+	b.globalExprs = b.globalExprs[:0]
 
 	// Clear maps — Go 1.21+ clear() keeps capacity, removes all entries
 	clear(b.typeIDs)
