@@ -407,7 +407,7 @@ func (w *Writer) writeFunction(handle ir.FunctionHandle, fn *ir.Function) error 
 	w.currentFuncHandle = handle
 	w.localNames = make(map[uint32]string)
 	w.namedExpressions = make(map[ir.ExpressionHandle]string)
-	w.needBakeExpression = make(map[ir.ExpressionHandle]struct{})
+	w.resetNeedBake(len(fn.Expressions))
 	w.guardedIndices = make(map[ir.ExpressionHandle]struct{})
 	w.unnamedCount = 0
 
@@ -437,7 +437,7 @@ func (w *Writer) writeFunction(handle ir.FunctionHandle, fn *ir.Function) error 
 		w.types = nil
 		w.localNames = nil
 		w.namedExpressions = nil
-		w.needBakeExpression = nil
+		w.needBakeExpression = w.needBakeExpression[:0]
 		w.guardedIndices = nil
 		w.oobLocals = nil
 		w.subgroupSizeName = ""
@@ -572,7 +572,7 @@ func (w *Writer) writeEntryPoint(epIdx int, ep *ir.EntryPoint) error {
 	w.currentEPIndex = epIdx
 	w.localNames = make(map[uint32]string)
 	w.namedExpressions = make(map[ir.ExpressionHandle]string)
-	w.needBakeExpression = make(map[ir.ExpressionHandle]struct{})
+	w.resetNeedBake(len(fn.Expressions))
 	w.guardedIndices = make(map[ir.ExpressionHandle]struct{})
 	w.unnamedCount = 0
 	w.entryPointOutputVar = ""
@@ -595,7 +595,7 @@ func (w *Writer) writeEntryPoint(epIdx int, ep *ir.EntryPoint) error {
 		w.currentEPIndex = -1
 		w.localNames = nil
 		w.namedExpressions = nil
-		w.needBakeExpression = nil
+		w.needBakeExpression = w.needBakeExpression[:0]
 		w.guardedIndices = nil
 		w.oobLocals = nil
 		w.entryPointOutputVar = ""

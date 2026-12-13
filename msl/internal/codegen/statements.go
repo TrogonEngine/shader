@@ -438,6 +438,24 @@ func (w *Writer) getIRNamedExpression(handle ir.ExpressionHandle) (string, bool)
 	return name, ok
 }
 
+// resetNeedBake sizes needBakeExpression for a function of n expressions,
+// all unmarked, reusing its backing array.
+func (w *Writer) resetNeedBake(n int) {
+	if cap(w.needBakeExpression) < n {
+		w.needBakeExpression = make([]bool, n)
+		return
+	}
+	w.needBakeExpression = w.needBakeExpression[:n]
+	clear(w.needBakeExpression)
+}
+
+// markNeedBake marks the expression for baking.
+func (w *Writer) markNeedBake(h ir.ExpressionHandle) {
+	if int(h) < len(w.needBakeExpression) {
+		w.needBakeExpression[h] = true
+	}
+}
+
 // collectNeedBakeExpressions scans the function body for expressions that need
 // to be baked (assigned to temporaries). Matches Rust naga's
 // collect_needs_bake_expressions pass which uses ref_count + bake_ref_count.
@@ -452,7 +470,8 @@ func (w *Writer) collectNeedBakeExpressions(fn *ir.Function) {
 	refCounts := make([]int, len(fn.Expressions))
 	for i := range fn.Expressions {
 		expr := &fn.Expressions[i]
-		for _, ref := range exprRefs(expr.Kind) {
+		w.exprRefsBuf = appendExprRefs(w.exprRefsBuf[:0], expr.Kind)
+		for _, ref := range w.exprRefsBuf {
 			if int(ref) < len(refCounts) {
 				refCounts[ref]++
 			}
@@ -467,7 +486,7 @@ func (w *Writer) collectNeedBakeExpressions(fn *ir.Function) {
 
 		minRefCount := exprBakeRefCount(expr.Kind)
 		if minRefCount <= refCounts[i] {
-			w.needBakeExpression[handle] = struct{}{}
+			w.markNeedBake(handle)
 		}
 
 		// Math functions whose expansion reads an argument several times bake
@@ -478,30 +497,30 @@ func (w *Writer) collectNeedBakeExpressions(fn *ir.Function) {
 			switch mathExpr.Fun {
 			case ir.MathDot4I8Packed, ir.MathDot4U8Packed:
 				if !w.isLiteralExpression(fn, mathExpr.Arg) {
-					w.needBakeExpression[mathExpr.Arg] = struct{}{}
+					w.markNeedBake(mathExpr.Arg)
 				}
 				if mathExpr.Arg1 != nil {
 					if !w.isLiteralExpression(fn, *mathExpr.Arg1) {
-						w.needBakeExpression[*mathExpr.Arg1] = struct{}{}
+						w.markNeedBake(*mathExpr.Arg1)
 					}
 				}
 			case ir.MathFirstLeadingBit:
-				w.needBakeExpression[mathExpr.Arg] = struct{}{}
+				w.markNeedBake(mathExpr.Arg)
 			case ir.MathPack4xI8, ir.MathPack4xU8, ir.MathPack4xI8Clamp, ir.MathPack4xU8Clamp,
 				ir.MathUnpack4xI8, ir.MathUnpack4xU8:
 				// The polyfill below MSL 2.1 reads the argument four times.
 				if w.options.LangVersion.Less(Version2_1) {
-					w.needBakeExpression[mathExpr.Arg] = struct{}{}
+					w.markNeedBake(mathExpr.Arg)
 				}
 			case ir.MathExtractBits:
 				// Only the offset is read twice.
 				if mathExpr.Arg1 != nil {
-					w.needBakeExpression[*mathExpr.Arg1] = struct{}{}
+					w.markNeedBake(*mathExpr.Arg1)
 				}
 			case ir.MathInsertBits:
 				// Only the offset is read twice.
 				if mathExpr.Arg2 != nil {
-					w.needBakeExpression[*mathExpr.Arg2] = struct{}{}
+					w.markNeedBake(*mathExpr.Arg2)
 				}
 			case ir.MathSign:
 				// Metal's sign takes floats only; the integer one is written
@@ -514,7 +533,7 @@ func (w *Writer) collectNeedBakeExpressions(fn *ir.Function) {
 					sint = inner.Scalar.Kind == ir.ScalarSint
 				}
 				if sint {
-					w.needBakeExpression[mathExpr.Arg] = struct{}{}
+					w.markNeedBake(mathExpr.Arg)
 				}
 			}
 		}
@@ -534,9 +553,10 @@ func exprBakeRefCount(kind ir.ExpressionKind) int {
 	}
 }
 
-// exprRefs returns all expression handles referenced by an expression kind.
-func exprRefs(kind ir.ExpressionKind) []ir.ExpressionHandle {
-	var refs []ir.ExpressionHandle
+// appendExprRefs appends to refs every expression handle the expression
+// kind references and returns the extended slice; the caller passes a
+// reused buffer so that the scan allocates nothing per expression.
+func appendExprRefs(refs []ir.ExpressionHandle, kind ir.ExpressionKind) []ir.ExpressionHandle {
 	switch k := kind.(type) {
 	case ir.ExprAccess:
 		refs = append(refs, k.Base, k.Index)
@@ -768,7 +788,7 @@ func (w *Writer) shouldBakeExpression(handle ir.ExpressionHandle) bool {
 	}
 
 	// Check if explicitly marked for baking
-	if _, ok := w.needBakeExpression[handle]; ok {
+	if int(handle) < len(w.needBakeExpression) && w.needBakeExpression[handle] {
 		return true
 	}
 
