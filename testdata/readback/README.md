@@ -1,6 +1,6 @@
 # GPU readback cases
 
-The compiler checks every case against the [reference reader](../../internal/readback/spec.go) and each applicable backend. [wgpu](https://github.com/TrogonEngine/wgpu) runs the shaders on GPUs and compares output buffers bit for bit.
+The compiler checks every case against the [reference reader](../../internal/readback/spec.go) and each applicable backend. [gpu](https://github.com/TrogonEngine/gpu) runs the shaders on GPUs and compares output buffers bit for bit.
 
 ## Add a case
 
