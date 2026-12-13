@@ -524,7 +524,12 @@ func newWriter(module *ir.Module, options *Options, pipeline *PipelineOptions) *
 // The output is trimmed to end with exactly one newline, matching Rust naga.
 func (w *Writer) String() string {
 	s := w.Out.String()
-	s = strings.TrimRight(s, "\n")
+	trimmed := strings.TrimRight(s, "\n")
+	if len(trimmed) < len(s) {
+		// Keep one of the newlines already there: a slice of the same
+		// string, not a copy of the whole output.
+		return s[:len(trimmed)+1]
+	}
 	return s + "\n"
 }
 

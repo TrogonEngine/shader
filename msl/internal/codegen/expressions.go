@@ -1056,8 +1056,8 @@ func (w *Writer) writeSplat(splat ir.ExprSplat) error {
 	// In MSL, we can construct a vector from a single scalar
 	scalarType := w.getExpressionScalarType(splat.Value)
 	if scalarType != nil {
-		typeName := fmt.Sprintf("%s%s%d", Namespace, scalarTypeName(*scalarType), splat.Size)
-		w.write("%s(", typeName)
+		w.Out.WriteString(vectorTypeName(ir.VectorType{Size: splat.Size, Scalar: *scalarType}))
+		w.Out.WriteByte('(')
 		if err := w.writeExpression(splat.Value); err != nil {
 			return err
 		}
@@ -3582,8 +3582,8 @@ func (w *Writer) getSignedWrappingTypes(handle ir.ExpressionHandle) (string, str
 		}
 	case ir.VectorType:
 		if t.Scalar.Kind == ir.ScalarSint {
-			signed := fmt.Sprintf("%s%s%d", Namespace, scalarTypeName(t.Scalar), t.Size)
-			unsigned := fmt.Sprintf("%s%s%d", Namespace, scalarTypeName(ir.ScalarType{Kind: ir.ScalarUint, Width: t.Scalar.Width}), t.Size)
+			signed := vectorTypeName(t)
+			unsigned := vectorTypeName(ir.VectorType{Size: t.Size, Scalar: ir.ScalarType{Kind: ir.ScalarUint, Width: t.Scalar.Width}})
 			return signed, unsigned, true
 		}
 	}

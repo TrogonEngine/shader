@@ -1491,8 +1491,8 @@ func (w *Writer) writeGlobalExpression(handle ir.ExpressionHandle) error {
 					if c > 0 {
 						w.write(", ")
 					}
-					colTypeName := fmt.Sprintf("%s%s%d", Namespace, scalarTypeName(t.Scalar), t.Rows)
-					w.write("%s(", colTypeName)
+					w.Out.WriteString(vectorTypeName(ir.VectorType{Size: t.Rows, Scalar: t.Scalar}))
+					w.Out.WriteByte('(')
 					for r := ir.VectorSize(0); r < t.Rows; r++ {
 						if r > 0 {
 							w.write(", ")
