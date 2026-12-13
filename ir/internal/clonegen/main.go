@@ -248,8 +248,8 @@ func (g *gen) computeNeedsCopy(t types.Type) bool {
 }
 
 // implementers lists the types of package ir whose values implement the
-// interface iface, sorted by name. The IR stores kinds by value; a type
-// whose methods need a pointer receiver is listed as a pointer.
+// interface iface, sorted by name. A value receiver also makes a pointer
+// satisfy the interface, and callers can construct IR using either form.
 func (g *gen) implementers(iface types.Type) []types.Type {
 	it := iface.Underlying().(*types.Interface)
 	var out []types.Type
@@ -263,10 +263,10 @@ func (g *gen) implementers(iface types.Type) []types.Type {
 		if types.IsInterface(t) {
 			continue
 		}
-		switch {
-		case types.Implements(t, it):
+		if types.Implements(t, it) {
 			out = append(out, t)
-		case types.Implements(types.NewPointer(t), it):
+		}
+		if types.Implements(types.NewPointer(t), it) {
 			out = append(out, types.NewPointer(t))
 		}
 	}

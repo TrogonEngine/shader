@@ -48,7 +48,7 @@ func corpusModules(tb testing.TB) map[string]*ir.Module {
 // TestCloneImplementationsAgree checks, on every corpus shader, that the
 // generated Clone and the earlier reflection Clone give modules equal to the source, that none of them shares memory
 // with the source, and that every interface in the IR holds its kind by
-// value (the generated switches list value kinds only).
+// value in the corpus.
 func TestCloneImplementationsAgree(t *testing.T) {
 	impls := map[string]func(*ir.Module) *ir.Module{
 		"generated": (*ir.Module).Clone,
@@ -126,7 +126,7 @@ func collectRefs(v reflect.Value, seen map[uintptr]string, path string, t *testi
 // instead of sharing it. TestGeneratedCloneIsUpToDate (in
 // ir/internal/clonegen) catches the same omission before it ships.
 func TestGeneratedClonePanicsOnUnknownKind(t *testing.T) {
-	m := &ir.Module{GlobalExpressions: []ir.Expression{{Kind: &ir.ExprCompose{}}}}
+	m := &ir.Module{GlobalExpressions: []ir.Expression{{Kind: struct{ ir.ExpressionKind }{}}}}
 	defer func() {
 		if recover() == nil {
 			t.Error("Clone accepted an expression kind it does not list")
@@ -169,5 +169,32 @@ func BenchmarkCloneImpl(b *testing.B) {
 				}
 			})
 		}
+	}
+}
+
+// A caller building an IR by hand can store a pointer in a kind interface
+// even when the parser always stores a value.
+func TestClonePointerKinds(t *testing.T) {
+	depth := &ir.EarlyDepthAllow{}
+	inner := &ir.StructType{Members: []ir.StructMember{{Name: "original"}}}
+	var typedNil *ir.ScalarType
+	m := &ir.Module{
+		EntryPoints: []ir.EntryPoint{{EarlyDepthTest: depth}},
+		Types:       []ir.Type{{Inner: inner}, {Inner: typedNil}},
+	}
+	c := m.Clone()
+	if !reflect.DeepEqual(c, m) {
+		t.Fatal("clone changed pointer-backed kinds or typed nil")
+	}
+	if c.EntryPoints[0].EarlyDepthTest == depth {
+		t.Fatal("early depth test aliases original")
+	}
+	copyInner, ok := c.Types[0].Inner.(*ir.StructType)
+	if !ok || copyInner == inner {
+		t.Fatal("struct kind was not copied")
+	}
+	copyInner.Members[0].Name = "changed"
+	if inner.Members[0].Name != "original" {
+		t.Fatal("struct member aliases original")
 	}
 }

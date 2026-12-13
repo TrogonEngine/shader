@@ -18,8 +18,32 @@ func cloneAtomicFunction(v AtomicFunction) AtomicFunction {
 	switch x := v.(type) {
 	case nil:
 		return nil
+	case *AtomicAdd:
+		x = clonePtrAtomicAdd(x)
+		return x
+	case *AtomicAnd:
+		x = clonePtrAtomicAnd(x)
+		return x
 	case AtomicExchange:
 		fixAtomicExchange(&x)
+		return x
+	case *AtomicExchange:
+		x = clonePtrAtomicExchange(x)
+		return x
+	case *AtomicExclusiveOr:
+		x = clonePtrAtomicExclusiveOr(x)
+		return x
+	case *AtomicInclusiveOr:
+		x = clonePtrAtomicInclusiveOr(x)
+		return x
+	case *AtomicMax:
+		x = clonePtrAtomicMax(x)
+		return x
+	case *AtomicMin:
+		x = clonePtrAtomicMin(x)
+		return x
+	case *AtomicSubtract:
+		x = clonePtrAtomicSubtract(x)
 		return x
 	case AtomicAdd, AtomicAnd, AtomicExclusiveOr, AtomicInclusiveOr, AtomicMax, AtomicMin, AtomicSubtract:
 		// Holds no references; a boxed value cannot be changed in place.
@@ -33,8 +57,14 @@ func cloneBinding(v Binding) Binding {
 	switch x := v.(type) {
 	case nil:
 		return nil
+	case *BuiltinBinding:
+		x = clonePtrBuiltinBinding(x)
+		return x
 	case LocationBinding:
 		fixLocationBinding(&x)
+		return x
+	case *LocationBinding:
+		x = clonePtrLocationBinding(x)
 		return x
 	case BuiltinBinding:
 		// Holds no references; a boxed value cannot be changed in place.
@@ -56,29 +86,143 @@ func cloneBlock(v Block) Block {
 	return out
 }
 
+func cloneEarlyDepthTest(v EarlyDepthTest) EarlyDepthTest {
+	switch x := v.(type) {
+	case nil:
+		return nil
+	case *EarlyDepthAllow:
+		x = clonePtrEarlyDepthAllow(x)
+		return x
+	case *EarlyDepthForce:
+		x = clonePtrEarlyDepthForce(x)
+		return x
+	case EarlyDepthAllow, EarlyDepthForce:
+		// Holds no references; a boxed value cannot be changed in place.
+		return v
+	default:
+		panic(fmt.Sprintf("ir: Clone: unknown EarlyDepthTest %T; run go generate ./ir", v))
+	}
+}
+
 func cloneExpressionKind(v ExpressionKind) ExpressionKind {
 	switch x := v.(type) {
 	case nil:
 		return nil
+	case *ExprAccess:
+		x = clonePtrExprAccess(x)
+		return x
+	case *ExprAccessIndex:
+		x = clonePtrExprAccessIndex(x)
+		return x
+	case *ExprArrayLength:
+		x = clonePtrExprArrayLength(x)
+		return x
 	case ExprAs:
 		fixExprAs(&x)
+		return x
+	case *ExprAs:
+		x = clonePtrExprAs(x)
+		return x
+	case *ExprAtomicResult:
+		x = clonePtrExprAtomicResult(x)
+		return x
+	case *ExprBinary:
+		x = clonePtrExprBinary(x)
+		return x
+	case *ExprCallResult:
+		x = clonePtrExprCallResult(x)
 		return x
 	case ExprCompose:
 		fixExprCompose(&x)
 		return x
+	case *ExprCompose:
+		x = clonePtrExprCompose(x)
+		return x
+	case *ExprConstant:
+		x = clonePtrExprConstant(x)
+		return x
+	case *ExprDerivative:
+		x = clonePtrExprDerivative(x)
+		return x
+	case *ExprFunctionArgument:
+		x = clonePtrExprFunctionArgument(x)
+		return x
+	case *ExprGlobalVariable:
+		x = clonePtrExprGlobalVariable(x)
+		return x
 	case ExprImageLoad:
 		fixExprImageLoad(&x)
+		return x
+	case *ExprImageLoad:
+		x = clonePtrExprImageLoad(x)
 		return x
 	case ExprImageQuery:
 		fixExprImageQuery(&x)
 		return x
+	case *ExprImageQuery:
+		x = clonePtrExprImageQuery(x)
+		return x
 	case ExprImageSample:
 		fixExprImageSample(&x)
+		return x
+	case *ExprImageSample:
+		x = clonePtrExprImageSample(x)
+		return x
+	case *ExprLoad:
+		x = clonePtrExprLoad(x)
+		return x
+	case *ExprLocalVariable:
+		x = clonePtrExprLocalVariable(x)
 		return x
 	case ExprMath:
 		fixExprMath(&x)
 		return x
-	case ExprAccess, ExprAccessIndex, ExprArrayLength, ExprAtomicResult, ExprBinary, ExprCallResult, ExprConstant, ExprDerivative, ExprFunctionArgument, ExprGlobalVariable, ExprLoad, ExprLocalVariable, ExprOverride, ExprRayQueryGetIntersection, ExprRayQueryProceedResult, ExprRelational, ExprSelect, ExprSplat, ExprSubgroupBallotResult, ExprSubgroupOperationResult, ExprSwizzle, ExprUnary, ExprWorkGroupUniformLoadResult, ExprZeroValue, Literal:
+	case *ExprMath:
+		x = clonePtrExprMath(x)
+		return x
+	case *ExprOverride:
+		x = clonePtrExprOverride(x)
+		return x
+	case *ExprRayQueryGetIntersection:
+		x = clonePtrExprRayQueryGetIntersection(x)
+		return x
+	case *ExprRayQueryProceedResult:
+		x = clonePtrExprRayQueryProceedResult(x)
+		return x
+	case *ExprRelational:
+		x = clonePtrExprRelational(x)
+		return x
+	case *ExprSelect:
+		x = clonePtrExprSelect(x)
+		return x
+	case *ExprSplat:
+		x = clonePtrExprSplat(x)
+		return x
+	case *ExprSubgroupBallotResult:
+		x = clonePtrExprSubgroupBallotResult(x)
+		return x
+	case *ExprSubgroupOperationResult:
+		x = clonePtrExprSubgroupOperationResult(x)
+		return x
+	case *ExprSwizzle:
+		x = clonePtrExprSwizzle(x)
+		return x
+	case *ExprUnary:
+		x = clonePtrExprUnary(x)
+		return x
+	case *ExprWorkGroupUniformLoadResult:
+		x = clonePtrExprWorkGroupUniformLoadResult(x)
+		return x
+	case *ExprZeroValue:
+		x = clonePtrExprZeroValue(x)
+		return x
+	case Literal:
+		fixLiteral(&x)
+		return x
+	case *Literal:
+		x = clonePtrLiteral(x)
+		return x
+	case ExprAccess, ExprAccessIndex, ExprArrayLength, ExprAtomicResult, ExprBinary, ExprCallResult, ExprConstant, ExprDerivative, ExprFunctionArgument, ExprGlobalVariable, ExprLoad, ExprLocalVariable, ExprOverride, ExprRayQueryGetIntersection, ExprRayQueryProceedResult, ExprRelational, ExprSelect, ExprSplat, ExprSubgroupBallotResult, ExprSubgroupOperationResult, ExprSwizzle, ExprUnary, ExprWorkGroupUniformLoadResult, ExprZeroValue:
 		// Holds no references; a boxed value cannot be changed in place.
 		return v
 	default:
@@ -86,12 +230,63 @@ func cloneExpressionKind(v ExpressionKind) ExpressionKind {
 	}
 }
 
+func cloneGatherMode(v GatherMode) GatherMode {
+	switch x := v.(type) {
+	case nil:
+		return nil
+	case *GatherBroadcast:
+		x = clonePtrGatherBroadcast(x)
+		return x
+	case *GatherBroadcastFirst:
+		x = clonePtrGatherBroadcastFirst(x)
+		return x
+	case *GatherQuadBroadcast:
+		x = clonePtrGatherQuadBroadcast(x)
+		return x
+	case *GatherQuadSwap:
+		x = clonePtrGatherQuadSwap(x)
+		return x
+	case *GatherShuffle:
+		x = clonePtrGatherShuffle(x)
+		return x
+	case *GatherShuffleDown:
+		x = clonePtrGatherShuffleDown(x)
+		return x
+	case *GatherShuffleUp:
+		x = clonePtrGatherShuffleUp(x)
+		return x
+	case *GatherShuffleXor:
+		x = clonePtrGatherShuffleXor(x)
+		return x
+	case GatherBroadcast, GatherBroadcastFirst, GatherQuadBroadcast, GatherQuadSwap, GatherShuffle, GatherShuffleDown, GatherShuffleUp, GatherShuffleXor:
+		// Holds no references; a boxed value cannot be changed in place.
+		return v
+	default:
+		panic(fmt.Sprintf("ir: Clone: unknown GatherMode %T; run go generate ./ir", v))
+	}
+}
+
 func cloneImageQuery(v ImageQuery) ImageQuery {
 	switch x := v.(type) {
 	case nil:
 		return nil
+	case *ImageQueryLod:
+		x = clonePtrImageQueryLod(x)
+		return x
+	case *ImageQueryNumLayers:
+		x = clonePtrImageQueryNumLayers(x)
+		return x
+	case *ImageQueryNumLevels:
+		x = clonePtrImageQueryNumLevels(x)
+		return x
+	case *ImageQueryNumSamples:
+		x = clonePtrImageQueryNumSamples(x)
+		return x
 	case ImageQuerySize:
 		fixImageQuerySize(&x)
+		return x
+	case *ImageQuerySize:
+		x = clonePtrImageQuerySize(x)
 		return x
 	case ImageQueryLod, ImageQueryNumLayers, ImageQueryNumLevels, ImageQueryNumSamples:
 		// Holds no references; a boxed value cannot be changed in place.
@@ -101,11 +296,149 @@ func cloneImageQuery(v ImageQuery) ImageQuery {
 	}
 }
 
+func cloneLiteralValue(v LiteralValue) LiteralValue {
+	switch x := v.(type) {
+	case nil:
+		return nil
+	case *LiteralAbstractFloat:
+		x = clonePtrLiteralAbstractFloat(x)
+		return x
+	case *LiteralAbstractInt:
+		x = clonePtrLiteralAbstractInt(x)
+		return x
+	case *LiteralBool:
+		x = clonePtrLiteralBool(x)
+		return x
+	case *LiteralF16:
+		x = clonePtrLiteralF16(x)
+		return x
+	case *LiteralF32:
+		x = clonePtrLiteralF32(x)
+		return x
+	case *LiteralF64:
+		x = clonePtrLiteralF64(x)
+		return x
+	case *LiteralI16:
+		x = clonePtrLiteralI16(x)
+		return x
+	case *LiteralI32:
+		x = clonePtrLiteralI32(x)
+		return x
+	case *LiteralI64:
+		x = clonePtrLiteralI64(x)
+		return x
+	case *LiteralU16:
+		x = clonePtrLiteralU16(x)
+		return x
+	case *LiteralU32:
+		x = clonePtrLiteralU32(x)
+		return x
+	case *LiteralU64:
+		x = clonePtrLiteralU64(x)
+		return x
+	case LiteralAbstractFloat, LiteralAbstractInt, LiteralBool, LiteralF16, LiteralF32, LiteralF64, LiteralI16, LiteralI32, LiteralI64, LiteralU16, LiteralU32, LiteralU64:
+		// Holds no references; a boxed value cannot be changed in place.
+		return v
+	default:
+		panic(fmt.Sprintf("ir: Clone: unknown LiteralValue %T; run go generate ./ir", v))
+	}
+}
+
 func cloneMapExpressionHandleToString(v map[ExpressionHandle]string) map[ExpressionHandle]string {
 	if v == nil {
 		return nil
 	}
 	return maps.Clone(v)
+}
+
+func clonePtrAccelerationStructureType(v *AccelerationStructureType) *AccelerationStructureType {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrArrayType(v *ArrayType) *ArrayType {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixArrayType(&c)
+	return &c
+}
+
+func clonePtrAtomicAdd(v *AtomicAdd) *AtomicAdd {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrAtomicAnd(v *AtomicAnd) *AtomicAnd {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrAtomicExchange(v *AtomicExchange) *AtomicExchange {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixAtomicExchange(&c)
+	return &c
+}
+
+func clonePtrAtomicExclusiveOr(v *AtomicExclusiveOr) *AtomicExclusiveOr {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrAtomicInclusiveOr(v *AtomicInclusiveOr) *AtomicInclusiveOr {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrAtomicMax(v *AtomicMax) *AtomicMax {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrAtomicMin(v *AtomicMin) *AtomicMin {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrAtomicSubtract(v *AtomicSubtract) *AtomicSubtract {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrAtomicType(v *AtomicType) *AtomicType {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
 }
 
 func clonePtrBinding(v *Binding) *Binding {
@@ -117,7 +450,286 @@ func clonePtrBinding(v *Binding) *Binding {
 	return &c
 }
 
+func clonePtrBindingArrayType(v *BindingArrayType) *BindingArrayType {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixBindingArrayType(&c)
+	return &c
+}
+
+func clonePtrBuiltinBinding(v *BuiltinBinding) *BuiltinBinding {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
 func clonePtrConstantHandle(v *ConstantHandle) *ConstantHandle {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrEarlyDepthAllow(v *EarlyDepthAllow) *EarlyDepthAllow {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrEarlyDepthForce(v *EarlyDepthForce) *EarlyDepthForce {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprAccess(v *ExprAccess) *ExprAccess {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprAccessIndex(v *ExprAccessIndex) *ExprAccessIndex {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprArrayLength(v *ExprArrayLength) *ExprArrayLength {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprAs(v *ExprAs) *ExprAs {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixExprAs(&c)
+	return &c
+}
+
+func clonePtrExprAtomicResult(v *ExprAtomicResult) *ExprAtomicResult {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprBinary(v *ExprBinary) *ExprBinary {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprCallResult(v *ExprCallResult) *ExprCallResult {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprCompose(v *ExprCompose) *ExprCompose {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixExprCompose(&c)
+	return &c
+}
+
+func clonePtrExprConstant(v *ExprConstant) *ExprConstant {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprDerivative(v *ExprDerivative) *ExprDerivative {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprFunctionArgument(v *ExprFunctionArgument) *ExprFunctionArgument {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprGlobalVariable(v *ExprGlobalVariable) *ExprGlobalVariable {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprImageLoad(v *ExprImageLoad) *ExprImageLoad {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixExprImageLoad(&c)
+	return &c
+}
+
+func clonePtrExprImageQuery(v *ExprImageQuery) *ExprImageQuery {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixExprImageQuery(&c)
+	return &c
+}
+
+func clonePtrExprImageSample(v *ExprImageSample) *ExprImageSample {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixExprImageSample(&c)
+	return &c
+}
+
+func clonePtrExprLoad(v *ExprLoad) *ExprLoad {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprLocalVariable(v *ExprLocalVariable) *ExprLocalVariable {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprMath(v *ExprMath) *ExprMath {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixExprMath(&c)
+	return &c
+}
+
+func clonePtrExprOverride(v *ExprOverride) *ExprOverride {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprRayQueryGetIntersection(v *ExprRayQueryGetIntersection) *ExprRayQueryGetIntersection {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprRayQueryProceedResult(v *ExprRayQueryProceedResult) *ExprRayQueryProceedResult {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprRelational(v *ExprRelational) *ExprRelational {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprSelect(v *ExprSelect) *ExprSelect {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprSplat(v *ExprSplat) *ExprSplat {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprSubgroupBallotResult(v *ExprSubgroupBallotResult) *ExprSubgroupBallotResult {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprSubgroupOperationResult(v *ExprSubgroupOperationResult) *ExprSubgroupOperationResult {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprSwizzle(v *ExprSwizzle) *ExprSwizzle {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprUnary(v *ExprUnary) *ExprUnary {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprWorkGroupUniformLoadResult(v *ExprWorkGroupUniformLoadResult) *ExprWorkGroupUniformLoadResult {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrExprZeroValue(v *ExprZeroValue) *ExprZeroValue {
 	if v == nil {
 		return nil
 	}
@@ -142,6 +754,70 @@ func clonePtrFunctionResult(v *FunctionResult) *FunctionResult {
 	return &c
 }
 
+func clonePtrGatherBroadcast(v *GatherBroadcast) *GatherBroadcast {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrGatherBroadcastFirst(v *GatherBroadcastFirst) *GatherBroadcastFirst {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrGatherQuadBroadcast(v *GatherQuadBroadcast) *GatherQuadBroadcast {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrGatherQuadSwap(v *GatherQuadSwap) *GatherQuadSwap {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrGatherShuffle(v *GatherShuffle) *GatherShuffle {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrGatherShuffleDown(v *GatherShuffleDown) *GatherShuffleDown {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrGatherShuffleUp(v *GatherShuffleUp) *GatherShuffleUp {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrGatherShuffleXor(v *GatherShuffleXor) *GatherShuffleXor {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
 func clonePtrGlobalVariableHandle(v *GlobalVariableHandle) *GlobalVariableHandle {
 	if v == nil {
 		return nil
@@ -150,7 +826,178 @@ func clonePtrGlobalVariableHandle(v *GlobalVariableHandle) *GlobalVariableHandle
 	return &c
 }
 
+func clonePtrImageQueryLod(v *ImageQueryLod) *ImageQueryLod {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrImageQueryNumLayers(v *ImageQueryNumLayers) *ImageQueryNumLayers {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrImageQueryNumLevels(v *ImageQueryNumLevels) *ImageQueryNumLevels {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrImageQueryNumSamples(v *ImageQueryNumSamples) *ImageQueryNumSamples {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrImageQuerySize(v *ImageQuerySize) *ImageQuerySize {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixImageQuerySize(&c)
+	return &c
+}
+
+func clonePtrImageType(v *ImageType) *ImageType {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
 func clonePtrInterpolation(v *Interpolation) *Interpolation {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrLiteral(v *Literal) *Literal {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixLiteral(&c)
+	return &c
+}
+
+func clonePtrLiteralAbstractFloat(v *LiteralAbstractFloat) *LiteralAbstractFloat {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrLiteralAbstractInt(v *LiteralAbstractInt) *LiteralAbstractInt {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrLiteralBool(v *LiteralBool) *LiteralBool {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrLiteralF16(v *LiteralF16) *LiteralF16 {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrLiteralF32(v *LiteralF32) *LiteralF32 {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrLiteralF64(v *LiteralF64) *LiteralF64 {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrLiteralI16(v *LiteralI16) *LiteralI16 {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrLiteralI32(v *LiteralI32) *LiteralI32 {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrLiteralI64(v *LiteralI64) *LiteralI64 {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrLiteralU16(v *LiteralU16) *LiteralU16 {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrLiteralU32(v *LiteralU32) *LiteralU32 {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrLiteralU64(v *LiteralU64) *LiteralU64 {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrLocationBinding(v *LocationBinding) *LocationBinding {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixLocationBinding(&c)
+	return &c
+}
+
+func clonePtrMatrixType(v *MatrixType) *MatrixType {
 	if v == nil {
 		return nil
 	}
@@ -175,6 +1022,62 @@ func clonePtrOverrideHandle(v *OverrideHandle) *OverrideHandle {
 	return &c
 }
 
+func clonePtrPointerType(v *PointerType) *PointerType {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrRayQueryConfirmIntersection(v *RayQueryConfirmIntersection) *RayQueryConfirmIntersection {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrRayQueryGenerateIntersection(v *RayQueryGenerateIntersection) *RayQueryGenerateIntersection {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrRayQueryInitialize(v *RayQueryInitialize) *RayQueryInitialize {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrRayQueryProceed(v *RayQueryProceed) *RayQueryProceed {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrRayQueryTerminate(v *RayQueryTerminate) *RayQueryTerminate {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrRayQueryType(v *RayQueryType) *RayQueryType {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
 func clonePtrResourceBinding(v *ResourceBinding) *ResourceBinding {
 	if v == nil {
 		return nil
@@ -183,7 +1086,292 @@ func clonePtrResourceBinding(v *ResourceBinding) *ResourceBinding {
 	return &c
 }
 
+func clonePtrSampleLevelAuto(v *SampleLevelAuto) *SampleLevelAuto {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrSampleLevelBias(v *SampleLevelBias) *SampleLevelBias {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrSampleLevelExact(v *SampleLevelExact) *SampleLevelExact {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrSampleLevelGradient(v *SampleLevelGradient) *SampleLevelGradient {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrSampleLevelZero(v *SampleLevelZero) *SampleLevelZero {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrSamplerType(v *SamplerType) *SamplerType {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
 func clonePtrSampling(v *Sampling) *Sampling {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrScalarType(v *ScalarType) *ScalarType {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrStmtAtomic(v *StmtAtomic) *StmtAtomic {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixStmtAtomic(&c)
+	return &c
+}
+
+func clonePtrStmtBlock(v *StmtBlock) *StmtBlock {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixStmtBlock(&c)
+	return &c
+}
+
+func clonePtrStmtBreak(v *StmtBreak) *StmtBreak {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrStmtCall(v *StmtCall) *StmtCall {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixStmtCall(&c)
+	return &c
+}
+
+func clonePtrStmtContinue(v *StmtContinue) *StmtContinue {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrStmtControlBarrier(v *StmtControlBarrier) *StmtControlBarrier {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrStmtEmit(v *StmtEmit) *StmtEmit {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrStmtIf(v *StmtIf) *StmtIf {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixStmtIf(&c)
+	return &c
+}
+
+func clonePtrStmtImageAtomic(v *StmtImageAtomic) *StmtImageAtomic {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixStmtImageAtomic(&c)
+	return &c
+}
+
+func clonePtrStmtImageStore(v *StmtImageStore) *StmtImageStore {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixStmtImageStore(&c)
+	return &c
+}
+
+func clonePtrStmtKill(v *StmtKill) *StmtKill {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrStmtLoop(v *StmtLoop) *StmtLoop {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixStmtLoop(&c)
+	return &c
+}
+
+func clonePtrStmtMemoryBarrier(v *StmtMemoryBarrier) *StmtMemoryBarrier {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrStmtRayQuery(v *StmtRayQuery) *StmtRayQuery {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixStmtRayQuery(&c)
+	return &c
+}
+
+func clonePtrStmtReturn(v *StmtReturn) *StmtReturn {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixStmtReturn(&c)
+	return &c
+}
+
+func clonePtrStmtStore(v *StmtStore) *StmtStore {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrStmtSubgroupBallot(v *StmtSubgroupBallot) *StmtSubgroupBallot {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixStmtSubgroupBallot(&c)
+	return &c
+}
+
+func clonePtrStmtSubgroupBallotBit(v *StmtSubgroupBallotBit) *StmtSubgroupBallotBit {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrStmtSubgroupCollectiveOperation(v *StmtSubgroupCollectiveOperation) *StmtSubgroupCollectiveOperation {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrStmtSubgroupElect(v *StmtSubgroupElect) *StmtSubgroupElect {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrStmtSubgroupGather(v *StmtSubgroupGather) *StmtSubgroupGather {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixStmtSubgroupGather(&c)
+	return &c
+}
+
+func clonePtrStmtSwitch(v *StmtSwitch) *StmtSwitch {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixStmtSwitch(&c)
+	return &c
+}
+
+func clonePtrStmtWorkGroupUniformLoad(v *StmtWorkGroupUniformLoad) *StmtWorkGroupUniformLoad {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrStructType(v *StructType) *StructType {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixStructType(&c)
+	return &c
+}
+
+func clonePtrSwitchValueDefault(v *SwitchValueDefault) *SwitchValueDefault {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrSwitchValueI32(v *SwitchValueI32) *SwitchValueI32 {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func clonePtrSwitchValueU32(v *SwitchValueU32) *SwitchValueU32 {
 	if v == nil {
 		return nil
 	}
@@ -231,12 +1419,83 @@ func clonePtrUint8(v *uint8) *uint8 {
 	return &c
 }
 
+func clonePtrValuePointerType(v *ValuePointerType) *ValuePointerType {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	fixValuePointerType(&c)
+	return &c
+}
+
 func clonePtrVectorSize(v *VectorSize) *VectorSize {
 	if v == nil {
 		return nil
 	}
 	c := *v
 	return &c
+}
+
+func clonePtrVectorType(v *VectorType) *VectorType {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func cloneRayQueryFunction(v RayQueryFunction) RayQueryFunction {
+	switch x := v.(type) {
+	case nil:
+		return nil
+	case *RayQueryConfirmIntersection:
+		x = clonePtrRayQueryConfirmIntersection(x)
+		return x
+	case *RayQueryGenerateIntersection:
+		x = clonePtrRayQueryGenerateIntersection(x)
+		return x
+	case *RayQueryInitialize:
+		x = clonePtrRayQueryInitialize(x)
+		return x
+	case *RayQueryProceed:
+		x = clonePtrRayQueryProceed(x)
+		return x
+	case *RayQueryTerminate:
+		x = clonePtrRayQueryTerminate(x)
+		return x
+	case RayQueryConfirmIntersection, RayQueryGenerateIntersection, RayQueryInitialize, RayQueryProceed, RayQueryTerminate:
+		// Holds no references; a boxed value cannot be changed in place.
+		return v
+	default:
+		panic(fmt.Sprintf("ir: Clone: unknown RayQueryFunction %T; run go generate ./ir", v))
+	}
+}
+
+func cloneSampleLevel(v SampleLevel) SampleLevel {
+	switch x := v.(type) {
+	case nil:
+		return nil
+	case *SampleLevelAuto:
+		x = clonePtrSampleLevelAuto(x)
+		return x
+	case *SampleLevelBias:
+		x = clonePtrSampleLevelBias(x)
+		return x
+	case *SampleLevelExact:
+		x = clonePtrSampleLevelExact(x)
+		return x
+	case *SampleLevelGradient:
+		x = clonePtrSampleLevelGradient(x)
+		return x
+	case *SampleLevelZero:
+		x = clonePtrSampleLevelZero(x)
+		return x
+	case SampleLevelAuto, SampleLevelBias, SampleLevelExact, SampleLevelGradient, SampleLevelZero:
+		// Holds no references; a boxed value cannot be changed in place.
+		return v
+	default:
+		panic(fmt.Sprintf("ir: Clone: unknown SampleLevel %T; run go generate ./ir", v))
+	}
 }
 
 func cloneSliceConstant(v []Constant) []Constant {
@@ -384,34 +1643,109 @@ func cloneStatementKind(v StatementKind) StatementKind {
 	case StmtAtomic:
 		fixStmtAtomic(&x)
 		return x
+	case *StmtAtomic:
+		x = clonePtrStmtAtomic(x)
+		return x
 	case StmtBlock:
 		fixStmtBlock(&x)
+		return x
+	case *StmtBlock:
+		x = clonePtrStmtBlock(x)
+		return x
+	case *StmtBreak:
+		x = clonePtrStmtBreak(x)
 		return x
 	case StmtCall:
 		fixStmtCall(&x)
 		return x
+	case *StmtCall:
+		x = clonePtrStmtCall(x)
+		return x
+	case *StmtContinue:
+		x = clonePtrStmtContinue(x)
+		return x
+	case *StmtControlBarrier:
+		x = clonePtrStmtControlBarrier(x)
+		return x
+	case *StmtEmit:
+		x = clonePtrStmtEmit(x)
+		return x
 	case StmtIf:
 		fixStmtIf(&x)
+		return x
+	case *StmtIf:
+		x = clonePtrStmtIf(x)
 		return x
 	case StmtImageAtomic:
 		fixStmtImageAtomic(&x)
 		return x
+	case *StmtImageAtomic:
+		x = clonePtrStmtImageAtomic(x)
+		return x
 	case StmtImageStore:
 		fixStmtImageStore(&x)
+		return x
+	case *StmtImageStore:
+		x = clonePtrStmtImageStore(x)
+		return x
+	case *StmtKill:
+		x = clonePtrStmtKill(x)
 		return x
 	case StmtLoop:
 		fixStmtLoop(&x)
 		return x
+	case *StmtLoop:
+		x = clonePtrStmtLoop(x)
+		return x
+	case *StmtMemoryBarrier:
+		x = clonePtrStmtMemoryBarrier(x)
+		return x
+	case StmtRayQuery:
+		fixStmtRayQuery(&x)
+		return x
+	case *StmtRayQuery:
+		x = clonePtrStmtRayQuery(x)
+		return x
 	case StmtReturn:
 		fixStmtReturn(&x)
+		return x
+	case *StmtReturn:
+		x = clonePtrStmtReturn(x)
+		return x
+	case *StmtStore:
+		x = clonePtrStmtStore(x)
 		return x
 	case StmtSubgroupBallot:
 		fixStmtSubgroupBallot(&x)
 		return x
+	case *StmtSubgroupBallot:
+		x = clonePtrStmtSubgroupBallot(x)
+		return x
+	case *StmtSubgroupBallotBit:
+		x = clonePtrStmtSubgroupBallotBit(x)
+		return x
+	case *StmtSubgroupCollectiveOperation:
+		x = clonePtrStmtSubgroupCollectiveOperation(x)
+		return x
+	case *StmtSubgroupElect:
+		x = clonePtrStmtSubgroupElect(x)
+		return x
+	case StmtSubgroupGather:
+		fixStmtSubgroupGather(&x)
+		return x
+	case *StmtSubgroupGather:
+		x = clonePtrStmtSubgroupGather(x)
+		return x
 	case StmtSwitch:
 		fixStmtSwitch(&x)
 		return x
-	case StmtBreak, StmtContinue, StmtControlBarrier, StmtEmit, StmtKill, StmtMemoryBarrier, StmtRayQuery, StmtStore, StmtSubgroupBallotBit, StmtSubgroupCollectiveOperation, StmtSubgroupElect, StmtSubgroupGather, StmtWorkGroupUniformLoad:
+	case *StmtSwitch:
+		x = clonePtrStmtSwitch(x)
+		return x
+	case *StmtWorkGroupUniformLoad:
+		x = clonePtrStmtWorkGroupUniformLoad(x)
+		return x
+	case StmtBreak, StmtContinue, StmtControlBarrier, StmtEmit, StmtKill, StmtMemoryBarrier, StmtStore, StmtSubgroupBallotBit, StmtSubgroupCollectiveOperation, StmtSubgroupElect, StmtWorkGroupUniformLoad:
 		// Holds no references; a boxed value cannot be changed in place.
 		return v
 	default:
@@ -419,21 +1753,81 @@ func cloneStatementKind(v StatementKind) StatementKind {
 	}
 }
 
+func cloneSwitchValue(v SwitchValue) SwitchValue {
+	switch x := v.(type) {
+	case nil:
+		return nil
+	case *SwitchValueDefault:
+		x = clonePtrSwitchValueDefault(x)
+		return x
+	case *SwitchValueI32:
+		x = clonePtrSwitchValueI32(x)
+		return x
+	case *SwitchValueU32:
+		x = clonePtrSwitchValueU32(x)
+		return x
+	case SwitchValueDefault, SwitchValueI32, SwitchValueU32:
+		// Holds no references; a boxed value cannot be changed in place.
+		return v
+	default:
+		panic(fmt.Sprintf("ir: Clone: unknown SwitchValue %T; run go generate ./ir", v))
+	}
+}
+
 func cloneTypeInner(v TypeInner) TypeInner {
 	switch x := v.(type) {
 	case nil:
 		return nil
+	case *AccelerationStructureType:
+		x = clonePtrAccelerationStructureType(x)
+		return x
 	case ArrayType:
 		fixArrayType(&x)
+		return x
+	case *ArrayType:
+		x = clonePtrArrayType(x)
+		return x
+	case *AtomicType:
+		x = clonePtrAtomicType(x)
 		return x
 	case BindingArrayType:
 		fixBindingArrayType(&x)
 		return x
+	case *BindingArrayType:
+		x = clonePtrBindingArrayType(x)
+		return x
+	case *ImageType:
+		x = clonePtrImageType(x)
+		return x
+	case *MatrixType:
+		x = clonePtrMatrixType(x)
+		return x
+	case *PointerType:
+		x = clonePtrPointerType(x)
+		return x
+	case *RayQueryType:
+		x = clonePtrRayQueryType(x)
+		return x
+	case *SamplerType:
+		x = clonePtrSamplerType(x)
+		return x
+	case *ScalarType:
+		x = clonePtrScalarType(x)
+		return x
 	case StructType:
 		fixStructType(&x)
 		return x
+	case *StructType:
+		x = clonePtrStructType(x)
+		return x
 	case ValuePointerType:
 		fixValuePointerType(&x)
+		return x
+	case *ValuePointerType:
+		x = clonePtrValuePointerType(x)
+		return x
+	case *VectorType:
+		x = clonePtrVectorType(x)
 		return x
 	case AccelerationStructureType, AtomicType, ImageType, MatrixType, PointerType, RayQueryType, SamplerType, ScalarType, VectorType:
 		// Holds no references; a boxed value cannot be changed in place.
@@ -463,6 +1857,7 @@ func fixBindingArrayType(p *BindingArrayType) {
 func fixEntryPoint(p *EntryPoint) {
 	fixFunction(&p.Function)
 	p.WorkgroupSizeOverrides = cloneArray3PtrExpressionHandle(p.WorkgroupSizeOverrides)
+	p.EarlyDepthTest = cloneEarlyDepthTest(p.EarlyDepthTest)
 	p.MeshInfo = clonePtrMeshStageInfo(p.MeshInfo)
 	p.TaskPayload = clonePtrGlobalVariableHandle(p.TaskPayload)
 }
@@ -489,6 +1884,7 @@ func fixExprImageSample(p *ExprImageSample) {
 	p.Gather = clonePtrSwizzleComponent(p.Gather)
 	p.ArrayIndex = clonePtrExpressionHandle(p.ArrayIndex)
 	p.Offset = clonePtrExpressionHandle(p.Offset)
+	p.Level = cloneSampleLevel(p.Level)
 	p.DepthRef = clonePtrExpressionHandle(p.DepthRef)
 }
 
@@ -527,6 +1923,10 @@ func fixGlobalVariable(p *GlobalVariable) {
 
 func fixImageQuerySize(p *ImageQuerySize) {
 	p.Level = clonePtrExpressionHandle(p.Level)
+}
+
+func fixLiteral(p *Literal) {
+	p.Value = cloneLiteralValue(p.Value)
 }
 
 func fixLocalVariable(p *LocalVariable) {
@@ -604,12 +2004,20 @@ func fixStmtLoop(p *StmtLoop) {
 	p.BreakIf = clonePtrExpressionHandle(p.BreakIf)
 }
 
+func fixStmtRayQuery(p *StmtRayQuery) {
+	p.Fun = cloneRayQueryFunction(p.Fun)
+}
+
 func fixStmtReturn(p *StmtReturn) {
 	p.Value = clonePtrExpressionHandle(p.Value)
 }
 
 func fixStmtSubgroupBallot(p *StmtSubgroupBallot) {
 	p.Predicate = clonePtrExpressionHandle(p.Predicate)
+}
+
+func fixStmtSubgroupGather(p *StmtSubgroupGather) {
+	p.Mode = cloneGatherMode(p.Mode)
 }
 
 func fixStmtSwitch(p *StmtSwitch) {
@@ -625,6 +2033,7 @@ func fixStructType(p *StructType) {
 }
 
 func fixSwitchCase(p *SwitchCase) {
+	p.Value = cloneSwitchValue(p.Value)
 	p.Body = cloneBlock(p.Body)
 }
 
