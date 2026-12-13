@@ -7,6 +7,7 @@ package codegen
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/gogpu/naga/ir"
@@ -364,6 +365,16 @@ func (w *Writer) writeEmitStatement(s ir.StmtEmit) error {
 	return nil
 }
 
+// writeDeclStart writes "type name[suffix] = ", the start of a variable
+// declaration with an initializer.
+func (w *Writer) writeDeclStart(typeName, name, arraySuffix string) {
+	w.Out.WriteString(typeName)
+	w.Out.WriteByte(' ')
+	w.Out.WriteString(name)
+	w.Out.WriteString(arraySuffix)
+	w.Out.WriteString(" = ")
+}
+
 // writeEmittedExpression writes an emitted expression as a variable declaration.
 // Matches Rust naga: only bake if it's a named expression or in needBakeExpressions.
 // Pointer and variable reference expressions are never baked.
@@ -406,9 +417,11 @@ func (w *Writer) writeEmittedExpression(handle ir.ExpressionHandle) error {
 	}
 
 	// Determine the variable name
-	name := fmt.Sprintf("_e%d", handle)
+	var name string
 	if irName != "" {
 		name = w.namer.call(irName)
+	} else {
+		name = bakedName(handle)
 	}
 
 	if l, ok := w.currentFunction.Expressions[handle].Kind.(ir.ExprLoad); ok {
@@ -427,7 +440,7 @@ func (w *Writer) writeEmittedExpression(handle ir.ExpressionHandle) error {
 		typeName, arraySuffix = w.typeToHLSLWithArraySuffix(exprType)
 	}
 	w.WriteIndent()
-	fmt.Fprintf(&w.Out, "%s %s%s = ", typeName, name, arraySuffix)
+	w.writeDeclStart(typeName, name, arraySuffix)
 	if err := w.writeExpression(handle); err != nil {
 		return err
 	}
@@ -1774,7 +1787,7 @@ func (w *Writer) writeAtomicStatement(s ir.StmtAtomic) error {
 	var resVarName string
 	if s.Result != nil {
 		resHandle := *s.Result
-		resVarName = fmt.Sprintf("_e%d", resHandle)
+		resVarName = bakedName(resHandle)
 
 		// Get the result type
 		if w.hasExprType(resHandle) {
@@ -2101,7 +2114,7 @@ func (w *Writer) writeCallStatement(s ir.StmtCall) error {
 				typeName, arraySuffix = w.getTypeNameWithArraySuffix(calledFn.Result.Type)
 			}
 		}
-		tempName := fmt.Sprintf("_e%d", *s.Result)
+		tempName := bakedName(*s.Result)
 		w.namedExpressions[*s.Result] = tempName
 		fmt.Fprintf(&w.Out, "const %s %s%s = ", typeName, tempName, arraySuffix)
 	}
@@ -2130,7 +2143,7 @@ func (w *Writer) writeWorkGroupUniformLoadStatement(s ir.StmtWorkGroupUniformLoa
 	w.WriteLine("GroupMemoryBarrierWithGroupSync();")
 
 	// Write the named expression: type _eN = pointer_value;
-	name := fmt.Sprintf("_e%d", s.Result)
+	name := bakedName(s.Result)
 
 	w.WriteIndent()
 
@@ -2299,7 +2312,7 @@ func (w *Writer) writeFunctionBody(fn *ir.Function) error {
 			// RayQuery<RAY_FLAG_NONE> rq; (no initialization)
 			fmt.Fprintf(&w.Out, "%s %s%s;\n", localType, localName, arraySuffix)
 		} else {
-			fmt.Fprintf(&w.Out, "%s %s%s = ", localType, localName, arraySuffix)
+			w.writeDeclStart(localType, localName, arraySuffix)
 			if local.Init != nil {
 				if err := w.writeExpression(*local.Init); err != nil {
 					return fmt.Errorf("local var init: %w", err)
@@ -2615,9 +2628,14 @@ func (w *Writer) writeSubgroupGatherStatement(s ir.StmtSubgroupGather) error {
 	return nil
 }
 
+// bakedName returns the name of a baked expression, _eN.
+func bakedName(handle ir.ExpressionHandle) string {
+	return "_e" + strconv.FormatUint(uint64(handle), 10)
+}
+
 // nameExpression assigns a baked name (_eN) to an expression and registers it.
 func (w *Writer) nameExpression(handle ir.ExpressionHandle) string {
-	name := fmt.Sprintf("_e%d", handle)
+	name := bakedName(handle)
 	w.namedExpressions[handle] = name
 	return name
 }

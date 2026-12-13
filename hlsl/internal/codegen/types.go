@@ -466,6 +466,60 @@ func scalarTypeToHLSL(s ir.ScalarType) string {
 	}
 }
 
+// Vector and matrix names are built once for every scalar kind, width
+// (1, 2, 4 or 8 bytes) and size (2 to 4), so that writing a type name needs
+// no formatting. A scalar outside these ranges takes the formatted path,
+// which gives the same string.
+const (
+	numScalarKinds = int(ir.ScalarAbstractFloat) + 1
+	numWidths      = 4 // 1, 2, 4, 8 bytes
+	numSizes       = 3 // 2, 3, 4
+)
+
+var (
+	// vectorTypeNames and matrixTypeNames hold vectorTypeToHLSL's and
+	// matrixTypeToHLSL's names.
+	vectorTypeNames [numScalarKinds][numWidths][numSizes]string
+	matrixTypeNames [numScalarKinds][numWidths][numSizes][numSizes]string
+	// plainVectorTypeNames holds Writer.vectorTypeName's names.
+	plainVectorTypeNames [numScalarKinds][numWidths][numSizes]string
+)
+
+func init() {
+	for k := 0; k < numScalarKinds; k++ {
+		for wi := 0; wi < numWidths; wi++ {
+			scalar := ir.ScalarType{Kind: ir.ScalarKind(k), Width: uint8(1) << wi}
+			for i := 0; i < numSizes; i++ {
+				size := ir.VectorSize(i + 2)
+				vectorTypeNames[k][wi][i] = formatVectorTypeName(scalar, size)
+				plainVectorTypeNames[k][wi][i] = formatPlainVectorTypeName(scalar, uint8(size))
+				for j := 0; j < numSizes; j++ {
+					matrixTypeNames[k][wi][i][j] = formatMatrixTypeName(scalar, size, ir.VectorSize(j+2))
+				}
+			}
+		}
+	}
+}
+
+// typeNameIndex returns the table indexes for a scalar, or ok false when the
+// scalar is outside the tables.
+func typeNameIndex(s ir.ScalarType) (kind, width int, ok bool) {
+	if int(s.Kind) >= numScalarKinds {
+		return 0, 0, false
+	}
+	switch s.Width {
+	case 1:
+		return int(s.Kind), 0, true
+	case 2:
+		return int(s.Kind), 1, true
+	case 4:
+		return int(s.Kind), 2, true
+	case 8:
+		return int(s.Kind), 3, true
+	}
+	return 0, 0, false
+}
+
 // vectorTypeToHLSL returns the HLSL type name for a vector type.
 // HLSL uses TypeN syntax (e.g., float4, int3).
 func vectorTypeToHLSL(v ir.VectorType) string {
@@ -473,7 +527,14 @@ func vectorTypeToHLSL(v ir.VectorType) string {
 	if size < 2 || size > 4 {
 		size = 4 // Clamp to valid range
 	}
-	return fmt.Sprintf("%s%d", scalarTypeToHLSL(v.Scalar), size)
+	if k, wi, ok := typeNameIndex(v.Scalar); ok {
+		return vectorTypeNames[k][wi][size-2]
+	}
+	return formatVectorTypeName(v.Scalar, size)
+}
+
+func formatVectorTypeName(scalar ir.ScalarType, size ir.VectorSize) string {
+	return fmt.Sprintf("%s%d", scalarTypeToHLSL(scalar), size)
 }
 
 // matrixTypeToHLSL returns the HLSL type name for a matrix type.
@@ -491,7 +552,14 @@ func matrixTypeToHLSL(m ir.MatrixType) string {
 		rows = 4
 	}
 
-	return fmt.Sprintf("%s%dx%d", scalarTypeToHLSL(m.Scalar), cols, rows)
+	if k, wi, ok := typeNameIndex(m.Scalar); ok {
+		return matrixTypeNames[k][wi][cols-2][rows-2]
+	}
+	return formatMatrixTypeName(m.Scalar, cols, rows)
+}
+
+func formatMatrixTypeName(scalar ir.ScalarType, cols, rows ir.VectorSize) string {
+	return fmt.Sprintf("%s%dx%d", scalarTypeToHLSL(scalar), cols, rows)
 }
 
 // samplerTypeToHLSL returns the HLSL sampler type name.
@@ -1148,6 +1216,13 @@ func (w *Writer) writeArraySizes(handle ir.TypeHandle) {
 
 // vectorTypeName returns the HLSL type name for a vector with the given scalar and size.
 func (w *Writer) vectorTypeName(scalar ir.ScalarType, size uint8) string {
+	if k, wi, ok := typeNameIndex(scalar); ok && size >= 2 && size <= 4 {
+		return plainVectorTypeNames[k][wi][size-2]
+	}
+	return formatPlainVectorTypeName(scalar, size)
+}
+
+func formatPlainVectorTypeName(scalar ir.ScalarType, size uint8) string {
 	return fmt.Sprintf("%s%d", scalarTypeHLSL(scalar), size)
 }
 

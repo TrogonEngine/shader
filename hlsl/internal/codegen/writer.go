@@ -365,7 +365,12 @@ const (
 // Output is trimmed to end with exactly one newline, matching Rust naga.
 func (w *Writer) String() string {
 	s := w.Out.String()
-	s = strings.TrimRight(s, "\n")
+	trimmed := strings.TrimRight(s, "\n")
+	if len(trimmed) < len(s) {
+		// Keep one of the newlines already there: a slice of the same
+		// string, not a copy of the whole output.
+		return s[:len(trimmed)+1]
+	}
 	return s + "\n"
 }
 
@@ -2585,6 +2590,21 @@ func (w *Writer) writeFunctions() error {
 	return nil
 }
 
+// resetFunctionMaps empties the per-function name maps for the next
+// function, keeping their storage.
+func (w *Writer) resetFunctionMaps() {
+	if w.localNames == nil {
+		w.localNames = make(map[uint32]string)
+	} else {
+		clear(w.localNames)
+	}
+	if w.namedExpressions == nil {
+		w.namedExpressions = make(map[ir.ExpressionHandle]string)
+	} else {
+		clear(w.namedExpressions)
+	}
+}
+
 // writeFunction writes a single function definition.
 func (w *Writer) writeFunction(handle ir.FunctionHandle, fn *ir.Function) error {
 	// Write per-function wrapped helpers (matching Rust naga order)
@@ -2594,9 +2614,8 @@ func (w *Writer) writeFunction(handle ir.FunctionHandle, fn *ir.Function) error 
 	w.types = w.typifiers.Function(fn)
 	w.currentFuncHandle = handle
 	w.currentEPIndex = -1
-	w.localNames = make(map[uint32]string)
+	w.resetFunctionMaps()
 	w.updateExpressionsToBake(fn)
-	w.namedExpressions = make(map[ir.ExpressionHandle]string)
 	w.continueCtx.clear()
 
 	name := w.names[nameKey{kind: nameKeyFunction, handle1: uint32(handle)}]
