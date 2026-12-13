@@ -982,7 +982,7 @@ func usedExpressions(f *ir.Function) []bool {
 
 // markExprHandleRefs marks in referenced the operand expressions of kind.
 func markExprHandleRefs(kind ir.ExpressionKind, referenced []bool) {
-	ExprHandles(kind, markInto(referenced))
+	walkExpr(kind, markTable(referenced))
 }
 
 // markStmtExprRefsForCompact marks in referenced the expressions stmts and
