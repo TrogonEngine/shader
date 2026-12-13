@@ -11,6 +11,8 @@ import (
 // shader from the wgpu examples, then gg's production shaders.
 var parseBenchShaders = []struct{ name, path string }{
 	{"hello_compute", "github.com/gfx-rs/wgpu/examples/standalone/01_hello_compute/src/shader.wgsl"},
+	{"blit", "github.com/gogpu/gg/internal/gpu/shaders/blit.wgsl"},
+	{"textured_quad", "github.com/gogpu/gg/internal/gpu/shaders/textured_quad.wgsl"},
 	{"stencil_fill", "github.com/gogpu/gg/internal/gpu/shaders/stencil_fill.wgsl"},
 	{"convex", "github.com/gogpu/gg/internal/gpu/shaders/convex.wgsl"},
 	{"sdf_render", "github.com/gogpu/gg/internal/gpu/shaders/sdf_render.wgsl"},
