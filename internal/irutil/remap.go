@@ -30,7 +30,7 @@ import (
 // (constants, overrides, globals, locals, types) are not changed. kind itself
 // is not modified.
 func RemapExpressionHandles(kind ir.ExpressionKind, remap []ir.ExpressionHandle) ir.ExpressionKind {
-	return mapExprHandles(kind, remapThrough(remap))
+	return walkExpr(kind, remapTable(remap))
 }
 
 // RemapStatementExpressionHandles replaces, in place, every expression
@@ -142,13 +142,6 @@ func adjustEmitRange(f func(ir.ExpressionHandle) ir.ExpressionHandle) func(ir.Ra
 	}
 }
 
-// mapExprHandles returns kind with f applied to every expression handle it
-// holds. kind is not modified: a slice of handles is copied. It panics on a
-// kind it has no case for.
-func mapExprHandles(kind ir.ExpressionKind, f func(ir.ExpressionHandle) ir.ExpressionHandle) ir.ExpressionKind {
-	return walkExpr(kind, mapHandles{f: f})
-}
-
 // handleOp is what the walkers do with each operand handle they find.
 type handleOp interface {
 	// handle returns what h becomes; a reader returns h.
@@ -172,6 +165,33 @@ type mapHandles struct {
 func (m mapHandles) handle(h ir.ExpressionHandle) ir.ExpressionHandle { return m.f(h) }
 func (mapHandles) rebuilds() bool                                     { return true }
 func (m mapHandles) inPlace() bool                                    { return m.write }
+
+// remapTable rebuilds every kind with each handle h mapped to remap[h], or
+// kept when outside the table: remapThrough without a closure, which would
+// escape to the heap at each call.
+type remapTable []ir.ExpressionHandle
+
+func (t remapTable) handle(h ir.ExpressionHandle) ir.ExpressionHandle {
+	if int(h) < len(t) {
+		return t[h]
+	}
+	return h
+}
+func (remapTable) rebuilds() bool { return true }
+func (remapTable) inPlace() bool  { return false }
+
+// markTable only reads the handles, marking each one inside the table:
+// markInto without a closure, which would escape to the heap at each call.
+type markTable []bool
+
+func (t markTable) handle(h ir.ExpressionHandle) ir.ExpressionHandle {
+	if int(h) < len(t) {
+		t[h] = true
+	}
+	return h
+}
+func (markTable) rebuilds() bool { return false }
+func (markTable) inPlace() bool  { return false }
 
 // readHandles only reads the handles, calling itself with each.
 type readHandles func(ir.ExpressionHandle)
