@@ -1,4 +1,4 @@
-<h1 align="center">naga</h1>
+<h1 align="center">shader</h1>
 
 <p align="center">
   <strong>Pure Go Shader Compiler</strong><br>
@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <sub>Part of the <a href="https://github.com/gogpu">GoGPU</a> ecosystem</sub>
+  <sub>Fork of <a href="https://github.com/gogpu/naga">gogpu/naga</a>. Badges above track upstream.</sub>
 </p>
 
 
@@ -28,7 +28,7 @@
 
 ## Overview
 
-**naga** is a shader compiler written entirely in Go. It compiles WGSL (WebGPU Shading Language) to multiple backend formats without requiring CGO or external dependencies, reads SPIR-V binaries into its IR (`spirv.Parse`), and parses Vulkan GLSL 440/450/460 with `glsl.Parse`.
+**shader** is TrogonEngine’s fork of [gogpu/naga](https://github.com/gogpu/naga), a shader compiler written entirely in Go. It compiles WGSL (WebGPU Shading Language) to multiple backend formats without requiring CGO or external dependencies, reads SPIR-V binaries into its IR (`spirv.Parse`), and parses Vulkan GLSL 440/450/460 with `glsl.Parse`.
 
 ### Key Features
 
@@ -74,8 +74,11 @@
 
 ## Installation
 
+In your application's Go module, select the same shader revision as the [Trogon SDK](https://github.com/TrogonEngine/trogon/blob/main/go.mod). The Go package stays `naga` so existing imports keep working.
+
 ```bash
-go get github.com/gogpu/naga
+go mod edit -replace=github.com/gogpu/naga@v0.22.8=github.com/trogonengine/shader@v0.22.9-0.20261213003058-c7d3a4fd8451
+go get github.com/gogpu/naga@v0.22.8
 ```
 
 **Requirements:** Go 1.25+
@@ -131,8 +134,10 @@ version (`errors.Is(err, backend.ErrUnsupported)`).
 ### CLI Tool
 
 ```bash
-# Install
-go install github.com/gogpu/naga/cmd/nagac@latest
+# Build the compiler from this fork
+git clone https://github.com/TrogonEngine/shader.git
+cd shader
+go install ./cmd/nagac
 
 # Compile shader
 nagac -o shader.spv shader.wgsl
@@ -146,22 +151,24 @@ nagac -version
 
 ### Development Tools
 
+Run these commands from the same `shader` checkout.
+
 ```bash
 # SPIR-V disassembler (debugging shader compilation)
-go install github.com/gogpu/naga/cmd/spvdis@latest
+go install ./cmd/spvdis
 spvdis shader.spv
 
 # DXIL validator — Pure Go wrapper around Microsoft IDxcValidator (Windows)
 # Calls dxil.dll with zero CGO. Runs a three-layer
 # defensive pre-check (DXBC structural + LLVM bitcode metadata walker)
 # before handing blobs to IDxcValidator::Validate.
-go install github.com/gogpu/naga/cmd/dxilval@latest
+go install ./cmd/dxilval
 dxilval shader.dxil                       # validate a single container
 dxilval --wgsl shader.wgsl                # compile through naga, then validate
 dxilval --corpus snapshot/testdata/rust/in/wgsl/  # walk a directory, typed-error summary
 
 # Texture shader compile tool (testing)
-go install github.com/gogpu/naga/cmd/texture_compile@latest
+go install ./cmd/texture_compile
 texture_compile shader.wgsl
 ```
 
