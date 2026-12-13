@@ -299,14 +299,78 @@ func scalarTypeName(s ir.ScalarType) string {
 	return "unknown_scalar"
 }
 
+// Vector and matrix names are built once for every scalar kind, width
+// (1, 2, 4 or 8 bytes) and size (2 to 4), so that writing a type name needs
+// no formatting. A scalar or size outside these ranges takes the formatted
+// path, which gives the same string.
+const (
+	numScalarKinds = int(ir.ScalarAbstractFloat) + 1
+	numWidths      = 4 // 1, 2, 4, 8 bytes
+	numSizes       = 3 // 2, 3, 4
+)
+
+var (
+	vectorTypeNames [numScalarKinds][numWidths][numSizes]string
+	matrixTypeNames [numScalarKinds][numWidths][numSizes][numSizes]string
+)
+
+func init() {
+	for k := 0; k < numScalarKinds; k++ {
+		for wi := 0; wi < numWidths; wi++ {
+			scalar := ir.ScalarType{Kind: ir.ScalarKind(k), Width: uint8(1) << wi}
+			for i := 0; i < numSizes; i++ {
+				size := ir.VectorSize(i + 2)
+				vectorTypeNames[k][wi][i] = formatVectorTypeName(ir.VectorType{Size: size, Scalar: scalar})
+				for j := 0; j < numSizes; j++ {
+					rows := ir.VectorSize(j + 2)
+					matrixTypeNames[k][wi][i][j] = formatMatrixTypeName(ir.MatrixType{Columns: size, Rows: rows, Scalar: scalar})
+				}
+			}
+		}
+	}
+}
+
+// typeNameIndex returns the table indexes for a scalar, or ok false when the
+// scalar is outside the tables.
+func typeNameIndex(s ir.ScalarType) (kind, width int, ok bool) {
+	if int(s.Kind) >= numScalarKinds {
+		return 0, 0, false
+	}
+	switch s.Width {
+	case 1:
+		return int(s.Kind), 0, true
+	case 2:
+		return int(s.Kind), 1, true
+	case 4:
+		return int(s.Kind), 2, true
+	case 8:
+		return int(s.Kind), 3, true
+	}
+	return 0, 0, false
+}
+
 // vectorTypeName returns the MSL name for a vector type.
 func vectorTypeName(v ir.VectorType) string {
+	if k, wi, ok := typeNameIndex(v.Scalar); ok && v.Size >= 2 && v.Size <= 4 {
+		return vectorTypeNames[k][wi][v.Size-2]
+	}
+	return formatVectorTypeName(v)
+}
+
+func formatVectorTypeName(v ir.VectorType) string {
 	scalar := scalarTypeName(v.Scalar)
 	return fmt.Sprintf("%s%s%d", Namespace, scalar, v.Size)
 }
 
 // matrixTypeName returns the MSL name for a matrix type.
 func matrixTypeName(m ir.MatrixType) string {
+	if k, wi, ok := typeNameIndex(m.Scalar); ok && m.Columns >= 2 && m.Columns <= 4 && m.Rows >= 2 && m.Rows <= 4 {
+		return matrixTypeNames[k][wi][m.Columns-2][m.Rows-2]
+	}
+	return formatMatrixTypeName(m)
+}
+
+func formatMatrixTypeName(m ir.MatrixType) string {
 	scalar := scalarTypeName(m.Scalar)
 	return fmt.Sprintf("%s%s%dx%d", Namespace, scalar, m.Columns, m.Rows)
 }
