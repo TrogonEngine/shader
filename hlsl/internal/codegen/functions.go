@@ -420,15 +420,14 @@ func (w *Writer) writeEntryPointWithIO(epIdx int, ep *ir.EntryPoint) error {
 	w.types = w.typifiers.Function(fn)
 	w.currentFuncHandle = epFuncHandle(epIdx)
 	w.currentEPIndex = epIdx
-	w.localNames = make(map[uint32]string)
-	w.namedExpressions = make(map[ir.ExpressionHandle]string)
+	w.resetFunctionMaps()
 	w.updateExpressionsToBake(fn)
 	w.continueCtx.clear()
 
 	defer func() {
 		w.currentFunction = nil
 		w.types = nil
-		w.localNames = nil
+		clear(w.localNames)
 	}()
 
 	epName := w.names[nameKey{kind: nameKeyEntryPoint, handle1: uint32(epIdx)}]
