@@ -293,7 +293,7 @@ func Compile(module *ir.Module, options Options) ([]byte, TranslationInfo, error
 	if err := unsupported.OutputCapabilities("spirv", module, out, SupportedCapabilities()); err != nil {
 		return nil, TranslationInfo{}, err
 	}
-	binary, err := codegen.NewBackend(toCodegenOptions(options)).Compile(module)
+	binary, err := codegen.Compile(module, toCodegenOptions(options))
 	if err != nil {
 		return nil, TranslationInfo{}, err
 	}
