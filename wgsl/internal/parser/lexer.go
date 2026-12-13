@@ -57,6 +57,7 @@ func (l *Lexer) SourceLen() int {
 // the parser streams tokens through it (ADR-011).
 func (l *Lexer) Next() Token {
 	for {
+		l.skipBlanks()
 		if l.isAtEnd() {
 			return Token{
 				Kind:   TokenEOF,
@@ -71,6 +72,23 @@ func (l *Lexer) Next() Token {
 		if l.has {
 			return l.token
 		}
+	}
+}
+
+// skipBlanks moves past the spaces, tabs, carriage returns and newlines at
+// the current position, as scanToken does one at a time.
+func (l *Lexer) skipBlanks() {
+	for l.pos < len(l.source) {
+		switch l.source[l.pos] {
+		case ' ', '\r', '\t':
+			l.column++
+		case '\n':
+			l.line++
+			l.column = 1
+		default:
+			return
+		}
+		l.pos++
 	}
 }
 
@@ -367,7 +385,18 @@ func (l *Lexer) number() {
 }
 
 func (l *Lexer) identifier() {
-	for isAlphaNumeric(l.peek()) || l.peek() == '_' {
+	for l.pos < len(l.source) {
+		if c := l.source[l.pos]; c < utf8.RuneSelf {
+			if !isASCIIIdentPart(c) {
+				break
+			}
+			l.pos++
+			l.column++
+			continue
+		}
+		if !isAlphaNumeric(l.peek()) {
+			break
+		}
 		l.advance()
 	}
 
@@ -465,6 +494,13 @@ func (l *Lexer) addToken(kind TokenKind) {
 }
 
 func (l *Lexer) advance() rune {
+	if l.pos < len(l.source) {
+		if c := l.source[l.pos]; c < utf8.RuneSelf {
+			l.pos++
+			l.column++
+			return rune(c)
+		}
+	}
 	r, size := utf8.DecodeRuneInString(l.source[l.pos:])
 	l.pos += size
 	l.column++
@@ -475,6 +511,9 @@ func (l *Lexer) peek() rune {
 	if l.isAtEnd() {
 		return 0
 	}
+	if c := l.source[l.pos]; c < utf8.RuneSelf {
+		return rune(c)
+	}
 	r, _ := utf8.DecodeRuneInString(l.source[l.pos:])
 	return r
 }
@@ -482,6 +521,13 @@ func (l *Lexer) peek() rune {
 func (l *Lexer) peekNext() rune {
 	if l.pos+1 >= len(l.source) {
 		return 0
+	}
+	if l.source[l.pos] < utf8.RuneSelf {
+		if c := l.source[l.pos+1]; c < utf8.RuneSelf {
+			return rune(c)
+		}
+		r, _ := utf8.DecodeRuneInString(l.source[l.pos+1:])
+		return r
 	}
 	_, size := utf8.DecodeRuneInString(l.source[l.pos:])
 	r, _ := utf8.DecodeRuneInString(l.source[l.pos+size:])
@@ -491,6 +537,14 @@ func (l *Lexer) peekNext() rune {
 func (l *Lexer) match(expected rune) bool {
 	if l.isAtEnd() {
 		return false
+	}
+	if c := l.source[l.pos]; c < utf8.RuneSelf {
+		if rune(c) != expected {
+			return false
+		}
+		l.pos++
+		l.column++
+		return true
 	}
 	r, size := utf8.DecodeRuneInString(l.source[l.pos:])
 	if r != expected {
@@ -514,7 +568,16 @@ func isHexDigit(r rune) bool {
 }
 
 func isAlpha(r rune) bool {
+	if r < utf8.RuneSelf {
+		return 'a' <= r|0x20 && r|0x20 <= 'z'
+	}
 	return unicode.IsLetter(r)
+}
+
+// isASCIIIdentPart reports whether the ASCII byte c continues an identifier:
+// a letter, a digit or '_'.
+func isASCIIIdentPart(c byte) bool {
+	return 'a' <= c|0x20 && c|0x20 <= 'z' || '0' <= c && c <= '9' || c == '_'
 }
 
 func isAlphaNumeric(r rune) bool {
