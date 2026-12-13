@@ -46,15 +46,19 @@ func promoteStructured(ctx *promotionContext) {
 }
 
 // phiWalker carries the rename-pass state through the structured-CFG
-// DFS. currentValue maps each promoted variable to its current SSA
-// value handle; it is snapshot/restored at each branch point.
+// DFS. currentValue holds each promoted variable's current SSA value
+// handle, indexed by variable (noValue where it has none); it is
+// snapshot/restored at each branch point.
 type phiWalker struct {
 	ctx          *promotionContext
-	currentValue map[uint32]ir.ExpressionHandle
+	currentValue values
 
 	// candidates is the set of variables Phase B will promote in this
 	// walk. Computed once at the start by selectStructuredCandidates.
 	candidates map[uint32]struct{}
+	// order is candidates in index order, the order merges visit them
+	// in. A loop that drops candidates filters it.
+	order []uint32
 
 	// widened marks the handles that hold a bool variable's value
 	// widened to i32: the ssa.Phi nodes merging bool variables and the
@@ -67,15 +71,40 @@ type phiWalker struct {
 func newPhiWalker(ctx *promotionContext) *phiWalker {
 	w := &phiWalker{
 		ctx:          ctx,
-		currentValue: make(map[uint32]ir.ExpressionHandle),
+		currentValue: newValues(len(ctx.fn.LocalVars)),
 		candidates:   selectStructuredCandidates(ctx),
 		widened:      make(map[ir.ExpressionHandle]bool),
 	}
+	w.order = sortedVars(w.candidates)
 	// Seed initial values from each candidate's Init or a fresh ZeroValue.
-	for _, v := range sortedVars(w.candidates) {
+	for _, v := range w.order {
 		w.currentValue[v] = initialValueOf(ctx, v)
 	}
 	return w
+}
+
+// values is the current value of each variable of a function, indexed
+// by variable; noValue marks a variable with none.
+type values []ir.ExpressionHandle
+
+// noValue marks a variable without a current value in values.
+const noValue = ^ir.ExpressionHandle(0)
+
+func newValues(n int) values {
+	out := make(values, n)
+	for i := range out {
+		out[i] = noValue
+	}
+	return out
+}
+
+// snapshotValues returns a defensive copy of m. Used to checkpoint
+// currentValue at branch boundaries so each branch starts from the
+// same baseline.
+func snapshotValues(m values) values {
+	out := make(values, len(m))
+	copy(out, m)
+	return out
 }
 
 // selectStructuredCandidates returns variables eligible for Phase B
@@ -325,8 +354,8 @@ func (w *phiWalker) rewriteLoadsInRange(r ir.Range) {
 		if _, isCand := w.candidates[v]; !isCand {
 			continue
 		}
-		cv, hasCV := w.currentValue[v]
-		if !hasCV {
+		cv := w.currentValue[v]
+		if cv == noValue {
 			continue
 		}
 		if w.widened[cv] {
@@ -355,12 +384,15 @@ func (w *phiWalker) handleIf(stmtPtr *ir.Statement) (pre, post []ir.Statement) {
 
 	accept := []ir.Statement(sk.Accept)
 	acceptExit := w.walkBlock(&accept)
-	acceptValues := snapshotValues(w.currentValue)
+	acceptValues := w.currentValue
 
 	w.currentValue = snapshotValues(preIf)
 	reject := []ir.Statement(sk.Reject)
 	rejectExit := w.walkBlock(&reject)
-	rejectValues := snapshotValues(w.currentValue)
+	// rejectValues stays w.currentValue: the merge below reads a
+	// variable's values before it writes that variable's, and visits each
+	// variable once.
+	rejectValues := w.currentValue
 
 	// A branch that leaves with a break, continue or return is no
 	// predecessor of the merge: the merge sees only the other branch's
@@ -369,7 +401,7 @@ func (w *phiWalker) handleIf(stmtPtr *ir.Statement) (pre, post []ir.Statement) {
 	case acceptExit != exitFallsThrough && rejectExit != exitFallsThrough:
 		// The merge is unreachable; any value is right there.
 		stmtPtr.Kind = ir.StmtIf{Condition: sk.Condition, Accept: ir.Block(accept), Reject: ir.Block(reject)}
-		w.currentValue = snapshotValues(preIf)
+		w.currentValue = preIf
 		return nil, nil
 	case acceptExit != exitFallsThrough:
 		stmtPtr.Kind = ir.StmtIf{Condition: sk.Condition, Accept: ir.Block(accept), Reject: ir.Block(reject)}
@@ -381,9 +413,9 @@ func (w *phiWalker) handleIf(stmtPtr *ir.Statement) (pre, post []ir.Statement) {
 		return nil, nil
 	}
 
-	for _, v := range sortedVars(w.candidates) {
-		va, haveA := acceptValues[v]
-		vr, haveR := rejectValues[v]
+	for _, v := range w.order {
+		va, vr := acceptValues[v], rejectValues[v]
+		haveA, haveR := va != noValue, vr != noValue
 		if !haveA && !haveR {
 			continue
 		}
@@ -424,7 +456,7 @@ func (w *phiWalker) handleSwitch(stmtPtr *ir.Statement) (pre, post []ir.Statemen
 	sk := stmtPtr.Kind.(ir.StmtSwitch)
 	preSwitch := snapshotValues(w.currentValue)
 
-	caseValues := make([]map[uint32]ir.ExpressionHandle, len(sk.Cases))
+	caseValues := make([]values, len(sk.Cases))
 	reachesMerge := make([]bool, len(sk.Cases))
 	stored := make([]bool, len(sk.Cases))
 	cases := make([]ir.SwitchCase, len(sk.Cases))
@@ -437,17 +469,20 @@ func (w *phiWalker) handleSwitch(stmtPtr *ir.Statement) (pre, post []ir.Statemen
 		// elsewhere. A fall-through case branches to the next case
 		// instead (candidates stored in such a switch were dropped).
 		reachesMerge[ci] = w.walkBlock(&body) != exitOther && !cases[ci].FallThrough
-		caseValues[ci] = snapshotValues(w.currentValue)
+		// The last case's values stay w.currentValue: the merge below
+		// reads a variable's values before it writes that variable's.
+		caseValues[ci] = w.currentValue
 		cases[ci].Body = ir.Block(body)
-		for v := range w.candidates {
-			if cv, ok := caseValues[ci][v]; ok && cv != preSwitch[v] {
+		for _, v := range w.order {
+			if cv := caseValues[ci][v]; cv != noValue && cv != preSwitch[v] {
 				stored[ci] = true
+				break
 			}
 		}
 	}
 	stmtPtr.Kind = ir.StmtSwitch{Selector: sk.Selector, Cases: cases}
 
-	for _, v := range sortedVars(w.candidates) {
+	for _, v := range w.order {
 		incomings := switchMergeIncomings(v, caseValues, reachesMerge, preSwitch)
 		switch {
 		case len(incomings) == 0:
@@ -474,14 +509,14 @@ func (w *phiWalker) handleSwitch(stmtPtr *ir.Statement) (pre, post []ir.Statemen
 
 // switchMergeIncomings returns v's value along each edge into the switch's
 // merge, one per case that reaches it.
-func switchMergeIncomings(v uint32, caseValues []map[uint32]ir.ExpressionHandle, reachesMerge []bool, preSwitch map[uint32]ir.ExpressionHandle) []ssa.Incoming {
+func switchMergeIncomings(v uint32, caseValues []values, reachesMerge []bool, preSwitch values) []ssa.Incoming {
 	incomings := make([]ssa.Incoming, 0, len(caseValues))
 	for ci := range caseValues {
 		if !reachesMerge[ci] {
 			continue
 		}
-		val, ok := caseValues[ci][v]
-		if !ok {
+		val := caseValues[ci][v]
+		if val == noValue {
 			val = preSwitch[v]
 		}
 		incomings = append(incomings, ssa.Incoming{
@@ -535,9 +570,12 @@ func (w *phiWalker) handleLoop(stmtPtr *ir.Statement) []ir.Statement {
 	// back-edge (i.e., are stored anywhere inside the body or
 	// continuing). They keep their alloca lowering for now.
 	storedInLoop := collectLoopStores(&w.ctx.localPtrs, w.candidates, sk)
-	for v := range storedInLoop {
-		delete(w.candidates, v)
-		delete(w.currentValue, v)
+	if len(storedInLoop) > 0 {
+		for v := range storedInLoop {
+			delete(w.candidates, v)
+			w.currentValue[v] = noValue
+		}
+		w.order = sortedVars(w.candidates)
 	}
 
 	body := []ir.Statement(sk.Body)
@@ -657,15 +695,4 @@ func (w *phiWalker) appendPhi(incomings []ssa.Incoming) ir.ExpressionHandle {
 // DXIL emit layer materializes it eagerly at the merge BB prologue.
 func makePhiEmit(h ir.ExpressionHandle) ir.Statement {
 	return ir.Statement{Kind: ir.StmtEmit{Range: ir.Range{Start: h, End: h + 1}}}
-}
-
-// snapshotValues returns a defensive copy of m. Used to checkpoint
-// currentValue at branch boundaries so each branch starts from the
-// same baseline.
-func snapshotValues(m map[uint32]ir.ExpressionHandle) map[uint32]ir.ExpressionHandle {
-	out := make(map[uint32]ir.ExpressionHandle, len(m))
-	for k, v := range m {
-		out[k] = v
-	}
-	return out
 }
