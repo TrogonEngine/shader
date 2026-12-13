@@ -6,6 +6,8 @@ testdata/upstream/** -text
 # The capability table is compared byte for byte with go/format output
 # (internal/spvnames TestTableMatchesVendoredHeaders): keep LF on every OS.
 internal/spvnames/table.go -text
+# The generated deep copy also has to match go/format output byte for byte.
+ir/clone_gen.go text eol=lf
 # The generated enum set is compared the same way
 # (spirv/internal/spvenums TestEnumsMatchVendoredGrammar): keep LF on every OS.
 spirv/internal/spvenums/enums.go -text
