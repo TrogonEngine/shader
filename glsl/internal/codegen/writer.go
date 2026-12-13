@@ -5,6 +5,7 @@ package codegen
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/gogpu/naga/backend"
@@ -237,7 +238,7 @@ func (n *namer) call(base string) string {
 	if exists {
 		// Name already used — increment counter and suffix
 		n.unique[escaped] = count + 1
-		return fmt.Sprintf("%s_%d", escaped, count+1)
+		return escaped + "_" + strconv.FormatUint(uint64(count+1), 10)
 	}
 
 	// First use — register it
@@ -3036,13 +3037,13 @@ func (w *Writer) writeLocalVars(fn *ir.Function) error {
 			if err != nil {
 				return err
 			}
-			w.WriteLine("%s %s%s = %s;", baseType, localName, arraySuffix, initStr)
+			w.writeLineStrs(baseType, " ", localName, arraySuffix, " = ", initStr, ";")
 		} else if zeroInit := w.zeroInitValue(local.Type); zeroInit != "" {
 			// No explicit init but type supports zero initialization.
 			// Rust naga always zero-initializes supported types.
-			w.WriteLine("%s %s%s = %s;", baseType, localName, arraySuffix, zeroInit)
+			w.writeLineStrs(baseType, " ", localName, arraySuffix, " = ", zeroInit, ";")
 		} else {
-			w.WriteLine("%s %s%s;", baseType, localName, arraySuffix)
+			w.writeLineStrs(baseType, " ", localName, arraySuffix, ";")
 		}
 	}
 	return nil
@@ -3358,7 +3359,8 @@ func glslStorageAccess(access ir.StorageAccess) string {
 // formatFloat formats a float32 for GLSL output.
 // Matches Rust Debug format: no '+' in exponent (3.4028235e38 not 3.4028235e+38).
 func formatFloat(f float32) string {
-	s := fmt.Sprintf("%g", f)
+	// The same text as fmt's %g for a float32, without fmt.
+	s := strconv.FormatFloat(float64(f), 'g', -1, 32)
 	if !strings.ContainsAny(s, ".eE") {
 		s += ".0"
 	}
@@ -3368,7 +3370,7 @@ func formatFloat(f float32) string {
 
 // formatFloat64 formats a float64 for GLSL output.
 func formatFloat64(f float64) string {
-	s := fmt.Sprintf("%g", f)
+	s := strconv.FormatFloat(f, 'g', -1, 64)
 	// Ensure it has a decimal point or exponent
 	if !strings.ContainsAny(s, ".eE") {
 		s += ".0"
