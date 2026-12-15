@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/spirv"
+	"github.com/trogonengine/shader/spirv"
 )
 
 // TestSpvCapabilityName pins the names the diagnostics print to the numbers of

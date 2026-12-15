@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 const recursionPrelude = "#version 450\n"

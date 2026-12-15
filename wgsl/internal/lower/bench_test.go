@@ -1,7 +1,7 @@
 package lower
 
 import (
-	"github.com/gogpu/naga/wgsl/internal/parser"
+	"github.com/trogonengine/shader/wgsl/internal/parser"
 	"runtime"
 	"strings"
 	"testing"

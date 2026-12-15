@@ -6,12 +6,12 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/gogpu/naga"
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/internal/irutil"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/valid"
-	"github.com/gogpu/naga/wgsl"
+	naga "github.com/trogonengine/shader"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/internal/irutil"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/valid"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 const requireF16 = "shader-f16"

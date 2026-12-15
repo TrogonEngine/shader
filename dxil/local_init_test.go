@@ -6,10 +6,10 @@ package dxil
 import (
 	"testing"
 
-	"github.com/gogpu/naga/dxil/internal/emit"
-	"github.com/gogpu/naga/dxil/internal/module"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/dxil/internal/emit"
+	"github.com/trogonengine/shader/dxil/internal/module"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // TestLocalInitializerStoredBeforeUse: a local var with an initializer that

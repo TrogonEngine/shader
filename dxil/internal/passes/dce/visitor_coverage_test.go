@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/gogpu/naga/internal/irutil"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/irutil"
+	"github.com/trogonengine/shader/ir"
 )
 
 // The operands of an expression and of a statement are walked by

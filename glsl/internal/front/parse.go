@@ -4,8 +4,8 @@ package front
 // (design §5). The public glsl.Parse is a thin wrapper over it.
 
 import (
-	"github.com/gogpu/naga/frontend"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/frontend"
+	"github.com/trogonengine/shader/ir"
 )
 
 // Options is what the public ParseOptions carries into the frontend.

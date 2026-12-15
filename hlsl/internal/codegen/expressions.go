@@ -12,10 +12,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/internal/irutil"
-	"github.com/gogpu/naga/internal/unsupported"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/internal/irutil"
+	"github.com/trogonengine/shader/internal/unsupported"
+	"github.com/trogonengine/shader/ir"
 )
 
 // HLSL type constants for expressions.

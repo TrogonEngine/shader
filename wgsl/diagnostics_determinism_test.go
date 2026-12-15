@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/frontend"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/frontend"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // TestWarningsOrderIsDeterministic: a module's warnings come in a stable order

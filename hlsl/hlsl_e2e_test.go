@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/hlsl"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/hlsl"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // compileWGSLToHLSL is a test helper that compiles WGSL source to HLSL.

@@ -7,9 +7,9 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/dxil"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/dxil"
+	"github.com/trogonengine/shader/ir"
 )
 
 // dxilAtNeededModel compiles as dxil.Compile does and, when the entry point

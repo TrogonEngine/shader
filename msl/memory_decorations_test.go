@@ -7,10 +7,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/msl"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/msl"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // memoryDecorationsModule parses a storage module and sets the decorations of

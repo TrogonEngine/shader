@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-const modulePath = "github.com/gogpu/naga"
+const modulePath = "github.com/trogonengine/shader"
 
 // TestPackageLayering pins the layering of Rust naga (lib.rs): the IR is
 // data that depends on nothing else of naga; the validator (valid) builds on

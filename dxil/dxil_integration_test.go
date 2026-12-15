@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gogpu/naga/dxil/internal/container"
-	"github.com/gogpu/naga/dxil/internal/emit"
-	"github.com/gogpu/naga/dxil/internal/module"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/dxil/internal/container"
+	"github.com/trogonengine/shader/dxil/internal/emit"
+	"github.com/trogonengine/shader/dxil/internal/module"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestCompile_EmptyVertex tests the simplest possible vertex shader:

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/glsl"
+	"github.com/trogonengine/shader/glsl"
 )
 
 // naga::back::glsl::Version is Desktop(u16) | Embedded { version, is_webgl };

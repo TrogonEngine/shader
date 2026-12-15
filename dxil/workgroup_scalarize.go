@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gogpu/naga/dxil/internal/emit"
-	"github.com/gogpu/naga/internal/irutil"
-	"github.com/gogpu/naga/internal/typifier"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/dxil/internal/emit"
+	"github.com/trogonengine/shader/internal/irutil"
+	"github.com/trogonengine/shader/internal/typifier"
+	"github.com/trogonengine/shader/ir"
 )
 
 // scalarizeWorkgroupMemory splits every workgroup variable entry point ep

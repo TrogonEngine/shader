@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga"
-	"github.com/gogpu/naga/hlsl"
-	"github.com/gogpu/naga/msl"
-	"github.com/gogpu/naga/spirv"
+	naga "github.com/trogonengine/shader"
+	"github.com/trogonengine/shader/hlsl"
+	"github.com/trogonengine/shader/msl"
+	"github.com/trogonengine/shader/spirv"
 )
 
 // spvInputDir holds the SPIR-V corpus sources, their parameters and the

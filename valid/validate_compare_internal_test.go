@@ -10,7 +10,7 @@ package valid
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // compareModule builds the type arena the tests index into.

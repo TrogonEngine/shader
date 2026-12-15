@@ -3,12 +3,12 @@ package emit
 import (
 	"fmt"
 
-	"github.com/gogpu/naga/dxil/internal/module"
-	"github.com/gogpu/naga/internal/d3d"
-	"github.com/gogpu/naga/internal/irutil"
-	"github.com/gogpu/naga/internal/ssa"
-	"github.com/gogpu/naga/internal/unsupported"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/dxil/internal/module"
+	"github.com/trogonengine/shader/internal/d3d"
+	"github.com/trogonengine/shader/internal/irutil"
+	"github.com/trogonengine/shader/internal/ssa"
+	"github.com/trogonengine/shader/internal/unsupported"
+	"github.com/trogonengine/shader/ir"
 )
 
 // emitFunctionBody emits the statements in the function body.

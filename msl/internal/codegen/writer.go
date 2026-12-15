@@ -6,10 +6,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/internal/textutil"
-	"github.com/gogpu/naga/internal/typifier"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/internal/textutil"
+	"github.com/trogonengine/shader/internal/typifier"
+	"github.com/trogonengine/shader/ir"
 )
 
 // dotWrapper tracks an integer dot product wrapper function.

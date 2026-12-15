@@ -5,14 +5,14 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gogpu/naga"
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/glsl"
-	"github.com/gogpu/naga/hlsl"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/msl"
-	"github.com/gogpu/naga/spirv"
-	"github.com/gogpu/naga/valid"
+	naga "github.com/trogonengine/shader"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/glsl"
+	"github.com/trogonengine/shader/hlsl"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/msl"
+	"github.com/trogonengine/shader/spirv"
+	"github.com/trogonengine/shader/valid"
 )
 
 // rowMajorDir holds the row-major corpus: the authored GLSL sources, their

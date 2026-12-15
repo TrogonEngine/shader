@@ -1,6 +1,6 @@
 package codegen
 
-import "github.com/gogpu/naga/ir"
+import "github.com/trogonengine/shader/ir"
 
 // zeroValues returns one ZeroValue expression of each type: expressions the
 // typifier types as those type handles.

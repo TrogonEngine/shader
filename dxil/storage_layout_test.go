@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/dxil/internal/module"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/dxil/internal/module"
 )
 
 // Loads, stores and atomics of a storage buffer address the struct members,

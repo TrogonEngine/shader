@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/gogpu/naga/internal/dxcvalidator"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/dxcvalidator"
+	"github.com/trogonengine/shader/ir"
 )
 
 // Outcome kind constants for corpus validation results.

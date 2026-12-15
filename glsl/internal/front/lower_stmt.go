@@ -15,7 +15,7 @@ package front
 import (
 	"fmt"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // The two jumps that need a target carry Rust naga's validator texts

@@ -3,8 +3,8 @@ package codegen
 import (
 	"fmt"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/ir"
 )
 
 // bindingArrayKey identifies a binding array type whose size comes from the

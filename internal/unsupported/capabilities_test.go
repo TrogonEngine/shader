@@ -8,11 +8,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/internal/entrypoint"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/valid"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/internal/entrypoint"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/valid"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 func TestCapabilities(t *testing.T) {

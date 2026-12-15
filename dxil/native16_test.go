@@ -6,8 +6,8 @@ package dxil
 import (
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/dxil/internal/emit"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/dxil/internal/emit"
 )
 
 const (

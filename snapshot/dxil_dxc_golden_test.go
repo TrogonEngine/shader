@@ -35,12 +35,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga"
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/dxil"
-	"github.com/gogpu/naga/hlsl"
-	"github.com/gogpu/naga/internal/testtools"
-	"github.com/gogpu/naga/ir"
+	naga "github.com/trogonengine/shader"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/dxil"
+	"github.com/trogonengine/shader/hlsl"
+	"github.com/trogonengine/shader/internal/testtools"
+	"github.com/trogonengine/shader/ir"
 )
 
 const dxcGoldenDir = "testdata/golden/dxil-dxc"

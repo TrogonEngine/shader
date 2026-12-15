@@ -3,7 +3,7 @@ package front
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // declarationQualifiers returns the qualifiers of a declaration that carries

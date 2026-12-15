@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/gogpu/naga/internal/ssa"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/ssa"
+	"github.com/trogonengine/shader/ir"
 )
 
 // This file holds the one walker over the operand expression handles of an

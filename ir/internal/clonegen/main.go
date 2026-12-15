@@ -130,7 +130,7 @@ func load(dir string) (*types.Package, error) {
 		// Clone itself calls functions of clone_gen.go, which is left out.
 		Error: func(error) {},
 	}
-	pkg, _ := conf.Check("github.com/gogpu/naga/ir", fset, files, nil)
+	pkg, _ := conf.Check("github.com/trogonengine/shader/ir", fset, files, nil)
 	if pkg == nil || pkg.Scope().Lookup("Module") == nil {
 		return nil, fmt.Errorf("type-check of %s failed", dir)
 	}

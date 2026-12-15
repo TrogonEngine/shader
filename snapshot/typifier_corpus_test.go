@@ -3,9 +3,9 @@ package snapshot_test
 import (
 	"testing"
 
-	"github.com/gogpu/naga/internal/typifier"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/internal/typifier"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // TestTypifierCorpus: every function and entry point the WGSL frontend makes

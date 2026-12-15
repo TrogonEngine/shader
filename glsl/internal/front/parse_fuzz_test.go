@@ -3,7 +3,7 @@ package front
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // FuzzParseGLSLModule runs the whole frontend — preprocessor, parser and

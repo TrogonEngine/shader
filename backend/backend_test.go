@@ -3,7 +3,7 @@ package backend_test
 import (
 	"testing"
 
-	"github.com/gogpu/naga/backend"
+	"github.com/trogonengine/shader/backend"
 )
 
 // The zero value of every shared type is the behavior that is safe on every

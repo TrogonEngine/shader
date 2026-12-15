@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/glsl"
+	"github.com/trogonengine/shader/glsl"
 )
 
 // TestClipDistanceCount: TranslationInfo.ClipDistanceCount is the size N of

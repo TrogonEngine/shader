@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/spirv/internal/spvenums"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/spirv/internal/spvenums"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // Shader A: BROKEN — uses var + if/else to assign result, then reads it after merge.

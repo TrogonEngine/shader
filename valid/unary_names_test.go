@@ -3,7 +3,7 @@ package valid
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestUnaryOperatorNames: every unary operator has its Rust Debug name, so a

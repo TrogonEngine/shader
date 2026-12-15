@@ -7,8 +7,8 @@ package emit
 import (
 	"testing"
 
-	"github.com/gogpu/naga/dxil/internal/module"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/dxil/internal/module"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestEmitSubgroupElect: StmtSubgroupElect emits dx.op.waveIsFirstLane, whose

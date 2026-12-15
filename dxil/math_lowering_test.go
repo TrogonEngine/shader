@@ -6,9 +6,9 @@ package dxil
 import (
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/dxil/internal/emit"
-	"github.com/gogpu/naga/dxil/internal/module"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/dxil/internal/emit"
+	"github.com/trogonengine/shader/dxil/internal/module"
 )
 
 // dot4I8Packed and dot4U8Packed compile (P1-DXIL-067): they were refused

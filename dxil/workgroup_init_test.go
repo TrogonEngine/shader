@@ -3,9 +3,9 @@ package dxil
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/valid"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/valid"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // TestZeroInitWorkgroupMemory checks that the prologue stores zero to the

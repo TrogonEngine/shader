@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/internal/testcorpus"
-	"github.com/gogpu/naga/valid"
+	"github.com/trogonengine/shader/internal/testcorpus"
+	"github.com/trogonengine/shader/valid"
 )
 
 // Test corpus layout (ADR-006). This file is the only place that knows it.

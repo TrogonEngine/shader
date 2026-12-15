@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/gogpu/naga/backend"
+	"github.com/trogonengine/shader/backend"
 )
 
 // The kinds of pipeline-constant error, Rust naga's PipelineConstantError

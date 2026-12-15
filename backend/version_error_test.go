@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
+	"github.com/trogonengine/shader/backend"
 )
 
 func TestVersionSpaceString(t *testing.T) {

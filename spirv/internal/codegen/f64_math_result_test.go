@@ -6,7 +6,7 @@ package codegen
 import (
 	"testing"
 
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // TestF64MathResultTypes pins the result types of length, distance and

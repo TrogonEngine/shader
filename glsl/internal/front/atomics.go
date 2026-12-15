@@ -19,7 +19,7 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // atomicBuiltin is one GLSL atomic function: the IR operation, which family it

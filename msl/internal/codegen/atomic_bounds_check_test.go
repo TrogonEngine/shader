@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
+	"github.com/trogonengine/shader/backend"
 )
 
 // TestReadZeroSkipWriteAtomicRuntimeSizedArray pins the ReadZeroSkipWrite check

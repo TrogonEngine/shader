@@ -3,7 +3,7 @@ package typifier
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestModuleGlobalTypes: ForModule also types the module's global (constant)

@@ -4,14 +4,13 @@ TrogonEngine’s fork of [gogpu/naga](https://github.com/gogpu/naga) compiles WG
 
 ## Use in Go
 
-With Go 1.25 or later, run these commands in your application module to match the [SDK pin](https://github.com/TrogonEngine/trogon/blob/main/go.mod).
+With Go 1.25 or later, run this in your application module:
 
 ```sh
-go mod edit -replace=github.com/gogpu/naga@v0.22.8=github.com/trogonengine/shader@v0.22.9-0.20261213003058-c7d3a4fd8451
-go get github.com/gogpu/naga@v0.22.8
+go get github.com/trogonengine/shader@main
 ```
 
-Keep the import `github.com/gogpu/naga`. Call `spirvBytes, err := naga.Compile(source)` for WGSL to SPIR-V. See [examples](example_test.go) for validation, overrides and other targets.
+Import `github.com/trogonengine/shader`. Call `spirvBytes, err := naga.Compile(source)` for WGSL to SPIR-V. See [examples](example_test.go) for validation, overrides and other targets.
 
 ## Compile from the command line
 

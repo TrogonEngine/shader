@@ -3,7 +3,7 @@ package consteval
 import (
 	"strconv"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // checkAndGet returns an operand handle to place inside a new expression

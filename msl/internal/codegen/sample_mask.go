@@ -4,7 +4,7 @@
 package codegen
 
 import (
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // appliesSampleMask reports whether ep applies Options.FixedSampleMask.

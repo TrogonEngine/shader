@@ -3,7 +3,7 @@ package container
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 func TestMapBuiltinToSemantic(t *testing.T) {

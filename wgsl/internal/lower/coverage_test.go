@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/wgsl/internal/parser"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/wgsl/internal/parser"
 )
 
 // -----------------------------------------------------------------------

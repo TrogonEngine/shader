@@ -14,8 +14,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/gogpu/naga/internal/ssa"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/ssa"
+	"github.com/trogonengine/shader/ir"
 )
 
 // Typifier holds the type of every expression of a function up to Len.

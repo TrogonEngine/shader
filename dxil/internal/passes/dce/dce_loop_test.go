@@ -6,8 +6,8 @@ package dce
 import (
 	"testing"
 
-	"github.com/gogpu/naga/internal/ssa"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/ssa"
+	"github.com/trogonengine/shader/ir"
 )
 
 // loops returns the loops of block, not looking into nested blocks.

@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // bindingAllocator places the module-scope resources of one module. A supplied

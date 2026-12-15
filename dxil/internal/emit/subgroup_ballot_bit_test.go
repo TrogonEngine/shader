@@ -7,7 +7,7 @@ package emit
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestEmitSubgroupBallotBitForms pins which dx.op calls each form emits: the

@@ -3,7 +3,7 @@ package front
 import (
 	"strings"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // This file is the name parser of the type names: the spelling of a builtin

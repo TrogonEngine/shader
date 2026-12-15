@@ -1,8 +1,8 @@
 package mem2reg
 
 import (
-	"github.com/gogpu/naga/internal/ssa"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/ssa"
+	"github.com/trogonengine/shader/ir"
 )
 
 // promoteStructured runs Phase B SSA construction for scalar local

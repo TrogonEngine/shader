@@ -3,7 +3,7 @@ package irutil
 import (
 	"slices"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // Compact removes the objects module does not use and renumbers the handles

@@ -8,8 +8,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/gogpu/naga/internal/d3d"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/d3d"
+	"github.com/trogonengine/shader/ir"
 )
 
 // Type name constants.

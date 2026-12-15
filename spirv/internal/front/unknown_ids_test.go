@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/spirv/internal/spvenums"
+	"github.com/trogonengine/shader/spirv/internal/spvenums"
 )
 
 // TestBodyArmsRefuseUnknownIDs gives each body instruction an operand that

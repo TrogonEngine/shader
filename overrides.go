@@ -6,10 +6,10 @@ package naga
 import (
 	"errors"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/internal/overrides"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/valid"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/internal/overrides"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/valid"
 )
 
 // PipelineConstants are the values of pipeline-overridable constants

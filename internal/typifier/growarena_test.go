@@ -3,7 +3,7 @@ package typifier
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestGrowArenaTypesAnOutsideArena checks the entry point a frontend uses to

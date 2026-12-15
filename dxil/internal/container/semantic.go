@@ -7,8 +7,8 @@
 package container
 
 import (
-	"github.com/gogpu/naga/internal/d3d"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/d3d"
+	"github.com/trogonengine/shader/ir"
 )
 
 // DXIL system-value semantic name constants.

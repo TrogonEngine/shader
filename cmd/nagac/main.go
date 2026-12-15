@@ -26,15 +26,15 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"github.com/gogpu/naga"
-	"github.com/gogpu/naga/frontend"
-	"github.com/gogpu/naga/glsl"
-	"github.com/gogpu/naga/hlsl"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/msl"
-	"github.com/gogpu/naga/spirv"
-	"github.com/gogpu/naga/valid"
-	"github.com/gogpu/naga/wgsl"
+	naga "github.com/trogonengine/shader"
+	"github.com/trogonengine/shader/frontend"
+	"github.com/trogonengine/shader/glsl"
+	"github.com/trogonengine/shader/hlsl"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/msl"
+	"github.com/trogonengine/shader/spirv"
+	"github.com/trogonengine/shader/valid"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // Exit statuses. A command line the tool cannot interpret is a usage error

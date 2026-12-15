@@ -1,4 +1,4 @@
-module github.com/gogpu/naga/tools
+module github.com/trogonengine/shader/tools
 
 go 1.25.0
 

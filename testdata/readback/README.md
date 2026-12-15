@@ -45,4 +45,4 @@ Remove local failures in the fix PR. For a wgpu fix, first publish a compiler re
 
 ## Corpus discovery
 
-wgpu appends `/testdata/readback` to the directory from `go list -m -f '{{.Dir}}' github.com/gogpu/naga`. If empty, read `Dir` from `go mod download -json github.com/gogpu/naga@<pinned>`. A missing corpus fails the test.
+wgpu appends `/testdata/readback` to the directory from `go list -m -f '{{.Dir}}' github.com/trogonengine/shader`. If empty, read `Dir` from `go mod download -json github.com/trogonengine/shader@<pinned>`. A missing corpus fails the test.

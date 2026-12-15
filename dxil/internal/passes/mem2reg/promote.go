@@ -4,8 +4,8 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/gogpu/naga/internal/ssa"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/ssa"
+	"github.com/trogonengine/shader/ir"
 )
 
 // sortedVars returns the variables of a candidate set in index order. A loop

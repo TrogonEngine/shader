@@ -10,9 +10,9 @@ package front
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/spirv"
-	"github.com/gogpu/naga/valid"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/spirv"
+	"github.com/trogonengine/shader/valid"
 )
 
 // onlyEntry returns the module's single entry point.

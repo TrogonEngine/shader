@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gogpu/naga/spirv/internal/spvenums"
+	"github.com/trogonengine/shader/spirv/internal/spvenums"
 )
 
 // TestModuleLevelTruncation: an instruction whose word count claims more

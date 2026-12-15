@@ -3,7 +3,7 @@ package snapshot_test
 import (
 	"testing"
 
-	"github.com/gogpu/naga/valid"
+	"github.com/trogonengine/shader/valid"
 )
 
 // validateCorpusKnownFailures are corpus shaders the validator rejects though

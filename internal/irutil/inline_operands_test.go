@@ -6,8 +6,8 @@ package irutil_test
 import (
 	"testing"
 
-	"github.com/gogpu/naga/internal/irutil"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/irutil"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestInlineRemapsEveryStatementOperand inlines helpers whose bodies hold the

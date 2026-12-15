@@ -10,7 +10,7 @@ package front
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestConstructorMatrixFromVectors is constructor_many's matrix arm

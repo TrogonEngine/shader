@@ -3,7 +3,7 @@ package valid
 import (
 	"fmt"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // This file is the operand check of binary operators: Rust naga's

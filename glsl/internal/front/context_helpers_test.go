@@ -7,7 +7,7 @@ package front
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestEmitterRanges pins Rust's proc::Emitter: a range closes only when it is

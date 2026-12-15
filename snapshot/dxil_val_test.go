@@ -18,11 +18,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga"
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/dxil"
-	"github.com/gogpu/naga/internal/dxcvalidator"
-	"github.com/gogpu/naga/internal/testtools"
+	naga "github.com/trogonengine/shader"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/dxil"
+	"github.com/trogonengine/shader/internal/dxcvalidator"
+	"github.com/trogonengine/shader/internal/testtools"
 )
 
 // dxcPath returns the path to dxc.exe from Windows SDK, or empty if not found.

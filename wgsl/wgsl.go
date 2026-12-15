@@ -8,11 +8,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/gogpu/naga/frontend"
-	"github.com/gogpu/naga/internal/errfmt"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/wgsl/internal/lower"
-	"github.com/gogpu/naga/wgsl/internal/parser"
+	"github.com/trogonengine/shader/frontend"
+	"github.com/trogonengine/shader/internal/errfmt"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/wgsl/internal/lower"
+	"github.com/trogonengine/shader/wgsl/internal/parser"
 )
 
 // ParseOptions configures [Parse]. The zero value is Rust naga's

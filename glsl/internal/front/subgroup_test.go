@@ -12,8 +12,8 @@ package front
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/valid"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/valid"
 )
 
 // parseSubgroup parses and validates a shader source, failing on either step.

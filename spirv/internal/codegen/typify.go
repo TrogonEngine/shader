@@ -3,8 +3,8 @@ package codegen
 import (
 	"fmt"
 
-	"github.com/gogpu/naga/internal/typifier"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/typifier"
+	"github.com/trogonengine/shader/ir"
 )
 
 // typify types the expressions of every function and entry point of the
