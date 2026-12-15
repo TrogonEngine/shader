@@ -59,7 +59,7 @@ func Run(mod *ir.Module, fn *ir.Function) {
 	// with nothing live, so this repeats until nothing more goes.
 	live, deadLocals := liveness(mod, fn)
 	for {
-		body, dropped := dropDeadControlFlow(mod, fn, fn.Body, deadLocals, live, buildLocalPtrMap(fn))
+		body, dropped := dropDeadControlFlow(mod, fn, fn.Body, deadLocals, live)
 		if !dropped {
 			break
 		}
@@ -116,13 +116,12 @@ func liveness(mod *ir.Module, fn *ir.Function) ([]bool, map[uint32]bool) {
 	// (controlDeps). A condition loads locals and calls pure
 	// functions like any other live value, and a store it makes live can
 	// make another construct live, so it takes part in the same fixed point.
-	localPtrs := buildLocalPtrMap(fn)
 	for {
 		before := countLive(live)
 		markLiveLocalStoreValues(fn, live, deadLocals)
 		propagateCallResultLiveness(fn.Body, live, mark)
 		deadLocals = findDeadLocals(fn, live)
-		cd := controlDeps{mod: mod, fn: fn, live: live, deadLocals: deadLocals, localPtrs: localPtrs, mark: mark}
+		cd := controlDeps{mod: mod, fn: fn, live: live, deadLocals: deadLocals, mark: mark}
 		cd.block(fn.Body, false, false)
 		if countLive(live) == before {
 			break
@@ -161,7 +160,6 @@ type controlDeps struct {
 	fn         *ir.Function
 	live       []bool
 	deadLocals map[uint32]bool
-	localPtrs  map[ir.ExpressionHandle]uint32
 	// mark marks an expression and its operands live; nil only asks.
 	mark func(ir.ExpressionHandle)
 	// holds memoizes block's answer per block and break/continue setting.
@@ -252,7 +250,7 @@ func (cd *controlDeps) simpleStmt(kind ir.StatementKind, breakLive, continueLive
 		}
 		return false
 	case ir.StmtStore:
-		if varIdx, isLocal := isLocalStore(cd.fn, sk.Pointer, cd.localPtrs); isLocal {
+		if varIdx, isLocal := resolveLocalVar(cd.fn, sk.Pointer); isLocal {
 			return !cd.deadLocals[varIdx]
 		}
 		return true
@@ -339,10 +337,6 @@ func countLive(live []bool) int {
 func markLive(mod *ir.Module, fn *ir.Function) []bool {
 	live := make([]bool, len(fn.Expressions))
 
-	// Build a map from ExprLocalVariable handle -> variable index
-	// so we can distinguish local stores from global stores.
-	localPtrs := buildLocalPtrMap(fn)
-
 	// Mark helper: recursively mark an expression and all its
 	// sub-expressions as live.
 	var mark func(h ir.ExpressionHandle)
@@ -356,7 +350,7 @@ func markLive(mod *ir.Module, fn *ir.Function) []bool {
 	}
 
 	// Walk statements and mark roots.
-	markBlockRoots(mod, fn, fn.Body, localPtrs, mark)
+	markBlockRoots(mod, fn, fn.Body, mark)
 
 	// Fixup: if a pure call's ExprCallResult was marked live by a
 	// downstream consumer, retroactively mark the call's arguments.
@@ -402,8 +396,6 @@ func propagateCallResultLiveness(block ir.Block, live []bool, mark func(ir.Expre
 // live root), the values written to it must also be live so their
 // emit ranges are preserved and the emitter can resolve the value IDs.
 func markLiveLocalStoreValues(fn *ir.Function, live []bool, deadLocals map[uint32]bool) {
-	localPtrs := buildLocalPtrMap(fn)
-
 	var mark func(h ir.ExpressionHandle)
 	mark = func(h ir.ExpressionHandle) {
 		if int(h) >= len(live) || live[h] {
@@ -413,7 +405,7 @@ func markLiveLocalStoreValues(fn *ir.Function, live []bool, deadLocals map[uint3
 		irutil.ExprHandles(fn.Expressions[h].Kind, mark)
 	}
 
-	markLiveStoresBlock(fn, fn.Body, localPtrs, deadLocals, mark)
+	markLiveStoresBlock(fn, fn.Body, deadLocals, mark)
 }
 
 // markLiveStoresBlock recurses through a block marking store values
@@ -421,30 +413,29 @@ func markLiveLocalStoreValues(fn *ir.Function, live []bool, deadLocals map[uint3
 func markLiveStoresBlock(
 	fn *ir.Function,
 	block ir.Block,
-	localPtrs map[ir.ExpressionHandle]uint32,
 	deadLocals map[uint32]bool,
 	mark func(ir.ExpressionHandle),
 ) {
 	for i := range block {
 		switch sk := block[i].Kind.(type) {
 		case ir.StmtStore:
-			varIdx, isLocal := isLocalStore(fn, sk.Pointer, localPtrs)
+			varIdx, isLocal := resolveLocalVar(fn, sk.Pointer)
 			if isLocal && !deadLocals[varIdx] {
 				// Live local — mark the stored value as live.
 				mark(sk.Value)
 			}
 		case ir.StmtIf:
-			markLiveStoresBlock(fn, sk.Accept, localPtrs, deadLocals, mark)
-			markLiveStoresBlock(fn, sk.Reject, localPtrs, deadLocals, mark)
+			markLiveStoresBlock(fn, sk.Accept, deadLocals, mark)
+			markLiveStoresBlock(fn, sk.Reject, deadLocals, mark)
 		case ir.StmtLoop:
-			markLiveStoresBlock(fn, sk.Body, localPtrs, deadLocals, mark)
-			markLiveStoresBlock(fn, sk.Continuing, localPtrs, deadLocals, mark)
+			markLiveStoresBlock(fn, sk.Body, deadLocals, mark)
+			markLiveStoresBlock(fn, sk.Continuing, deadLocals, mark)
 		case ir.StmtSwitch:
 			for ci := range sk.Cases {
-				markLiveStoresBlock(fn, sk.Cases[ci].Body, localPtrs, deadLocals, mark)
+				markLiveStoresBlock(fn, sk.Cases[ci].Body, deadLocals, mark)
 			}
 		case ir.StmtBlock:
-			markLiveStoresBlock(fn, sk.Block, localPtrs, deadLocals, mark)
+			markLiveStoresBlock(fn, sk.Block, deadLocals, mark)
 		}
 	}
 }
@@ -455,11 +446,10 @@ func markBlockRoots(
 	mod *ir.Module,
 	fn *ir.Function,
 	block ir.Block,
-	localPtrs map[ir.ExpressionHandle]uint32,
 	mark func(ir.ExpressionHandle),
 ) {
 	for i := range block {
-		markStmtRoots(mod, fn, block[i].Kind, localPtrs, mark)
+		markStmtRoots(mod, fn, block[i].Kind, mark)
 	}
 }
 
@@ -483,7 +473,6 @@ func markStmtRoots(
 	mod *ir.Module,
 	fn *ir.Function,
 	kind ir.StatementKind,
-	localPtrs map[ir.ExpressionHandle]uint32,
 	mark func(ir.ExpressionHandle),
 ) {
 	switch sk := kind.(type) {
@@ -492,7 +481,7 @@ func markStmtRoots(
 		// expressions within the range become live only if some root
 		// references them (StmtExprHandles does not visit the range).
 	case ir.StmtStore:
-		if _, isLocal := isLocalStore(fn, sk.Pointer, localPtrs); isLocal {
+		if _, isLocal := resolveLocalVar(fn, sk.Pointer); isLocal {
 			// Store to local (including field stores via AccessIndex
 			// chains) — not a root by itself. It becomes live only if
 			// the local's loads are marked live (dead-local fixup).
@@ -512,11 +501,11 @@ func markStmtRoots(
 		// A condition, selector or break-if is live only when the
 		// construct it controls holds live content: controlDeps
 		// marks it then. Only the roots nested in the construct count here.
-		irutil.NestedBlocks(kind, func(b ir.Block) { markBlockRoots(mod, fn, b, localPtrs, mark) })
+		irutil.NestedBlocks(kind, func(b ir.Block) { markBlockRoots(mod, fn, b, mark) })
 		return
 	}
 	irutil.StmtExprHandles(kind, mark)
-	irutil.NestedBlocks(kind, func(b ir.Block) { markBlockRoots(mod, fn, b, localPtrs, mark) })
+	irutil.NestedBlocks(kind, func(b ir.Block) { markBlockRoots(mod, fn, b, mark) })
 }
 
 // dropDeadControlFlow returns block without the dead constructs, inner
@@ -532,9 +521,8 @@ func dropDeadControlFlow(
 	block ir.Block,
 	deadLocals map[uint32]bool,
 	live []bool,
-	localPtrs map[ir.ExpressionHandle]uint32,
 ) (ir.Block, bool) {
-	cd := &controlDeps{mod: mod, fn: fn, live: live, deadLocals: deadLocals, localPtrs: localPtrs}
+	cd := &controlDeps{mod: mod, fn: fn, live: live, deadLocals: deadLocals}
 	return cd.dropDead(block)
 }
 
@@ -542,7 +530,7 @@ func dropDeadControlFlow(
 // level, so that its memo answers each loop's question once (read-only: mark
 // is nil, so the answers do not change).
 func (cd *controlDeps) dropDead(block ir.Block) (ir.Block, bool) {
-	fn, deadLocals, live, localPtrs := cd.fn, cd.deadLocals, cd.live, cd.localPtrs
+	fn, deadLocals, live := cd.fn, cd.deadLocals, cd.live
 	out := make(ir.Block, 0, len(block))
 	dropped := false
 	nested := func(b ir.Block) ir.Block {
@@ -555,8 +543,8 @@ func (cd *controlDeps) dropDead(block ir.Block) (ir.Block, bool) {
 		switch sk := st.Kind.(type) {
 		case ir.StmtIf:
 			sk.Accept, sk.Reject = nested(sk.Accept), nested(sk.Reject)
-			empty := blockWillBeEmpty(fn, sk.Accept, deadLocals, live, localPtrs) &&
-				blockWillBeEmpty(fn, sk.Reject, deadLocals, live, localPtrs)
+			empty := blockWillBeEmpty(fn, sk.Accept, deadLocals, live) &&
+				blockWillBeEmpty(fn, sk.Reject, deadLocals, live)
 			if (empty || !isLiveInRange(sk.Condition, live)) && !feedsLivePhi(fn, block, i, live) {
 				dropped = true
 				continue
@@ -569,7 +557,7 @@ func (cd *controlDeps) dropDead(block ir.Block) (ir.Block, bool) {
 			for ci, c := range sk.Cases {
 				c.Body = nested(c.Body)
 				cases[ci] = c
-				if !blockWillBeEmpty(fn, c.Body, deadLocals, live, localPtrs) {
+				if !blockWillBeEmpty(fn, c.Body, deadLocals, live) {
 					allEmpty = false
 				}
 			}
@@ -625,10 +613,9 @@ func blockWillBeEmpty(
 	block ir.Block,
 	deadLocals map[uint32]bool,
 	live []bool,
-	localPtrs map[ir.ExpressionHandle]uint32,
 ) bool {
 	for i := range block {
-		if stmtSurvivesSweep(fn, block[i].Kind, deadLocals, live, localPtrs) {
+		if stmtSurvivesSweep(fn, block[i].Kind, deadLocals, live) {
 			return false
 		}
 	}
@@ -642,11 +629,10 @@ func stmtSurvivesSweep(
 	kind ir.StatementKind,
 	deadLocals map[uint32]bool,
 	live []bool,
-	localPtrs map[ir.ExpressionHandle]uint32,
 ) bool {
 	switch sk := kind.(type) {
 	case ir.StmtStore:
-		if varIdx, isLocal := isLocalStore(fn, sk.Pointer, localPtrs); isLocal && deadLocals[varIdx] {
+		if varIdx, isLocal := resolveLocalVar(fn, sk.Pointer); isLocal && deadLocals[varIdx] {
 			return false
 		}
 		return true
@@ -667,9 +653,6 @@ func stmtSurvivesSweep(
 // ExprLocalVariable handle is in a non-live expression slot.
 // When a local is dead, its stores can be removed.
 func findDeadLocals(fn *ir.Function, live []bool) map[uint32]bool {
-	// Map ExprLocalVariable handle -> variable index.
-	localPtrs := buildLocalPtrMap(fn)
-
 	// For each local, track: has any live load? has any load at all?
 	type localInfo struct {
 		hasLoad     bool
@@ -682,12 +665,9 @@ func findDeadLocals(fn *ir.Function, live []bool) map[uint32]bool {
 		if !isLoad {
 			continue
 		}
-		// Check direct LocalVariable pointer, then follow
-		// AccessIndex/Access chains for field loads.
-		varIdx, isLocalPtr := localPtrs[load.Pointer]
-		if !isLocalPtr {
-			varIdx, isLocalPtr = resolveLocalVar(fn, load.Pointer)
-		}
+		// A direct LocalVariable pointer, or an AccessIndex/Access chain
+		// down to one for field loads.
+		varIdx, isLocalPtr := resolveLocalVar(fn, load.Pointer)
 		if !isLocalPtr {
 			continue
 		}
@@ -719,8 +699,7 @@ func findDeadLocals(fn *ir.Function, live []bool) map[uint32]bool {
 // sweepBlock walks a block and returns a new block with dead
 // statements removed and emit ranges adjusted.
 func sweepBlock(fn *ir.Function, block ir.Block, deadLocals map[uint32]bool, live []bool) ir.Block {
-	localPtrs := buildLocalPtrMap(fn)
-	return doSweepBlock(fn, block, deadLocals, live, localPtrs)
+	return doSweepBlock(fn, block, deadLocals, live)
 }
 
 func doSweepBlock(
@@ -728,7 +707,6 @@ func doSweepBlock(
 	block ir.Block,
 	deadLocals map[uint32]bool,
 	live []bool,
-	localPtrs map[ir.ExpressionHandle]uint32,
 ) ir.Block {
 	result := make(ir.Block, 0, len(block))
 
@@ -738,7 +716,7 @@ func doSweepBlock(
 		case ir.StmtStore:
 			// Remove stores to dead locals, including field stores
 			// that go through AccessIndex/Access chains.
-			if varIdx, isLocal := isLocalStore(fn, sk.Pointer, localPtrs); isLocal && deadLocals[varIdx] {
+			if varIdx, isLocal := resolveLocalVar(fn, sk.Pointer); isLocal && deadLocals[varIdx] {
 				continue // dead store — skip
 			}
 			result = append(result, stmt)
@@ -752,16 +730,16 @@ func doSweepBlock(
 			result = append(result, ir.Statement{Kind: ir.StmtEmit{Range: newRange}})
 
 		case ir.StmtIf:
-			result = append(result, sweepIf(fn, sk, deadLocals, live, localPtrs))
+			result = append(result, sweepIf(fn, sk, deadLocals, live))
 
 		case ir.StmtLoop:
 			kept := feedsLivePhi(fn, block, i, live)
-			if swept, keep := sweepLoop(fn, sk, kept, deadLocals, live, localPtrs); keep {
+			if swept, keep := sweepLoop(fn, sk, kept, deadLocals, live); keep {
 				result = append(result, swept)
 			}
 
 		case ir.StmtSwitch:
-			result = append(result, sweepSwitch(fn, sk, deadLocals, live, localPtrs))
+			result = append(result, sweepSwitch(fn, sk, deadLocals, live))
 
 		case ir.StmtCall:
 			if sweepCallIsLive(sk, live) {
@@ -770,7 +748,7 @@ func doSweepBlock(
 
 		case ir.StmtBlock:
 			result = append(result, ir.Statement{Kind: ir.StmtBlock{
-				Block: doSweepBlock(fn, sk.Block, deadLocals, live, localPtrs),
+				Block: doSweepBlock(fn, sk.Block, deadLocals, live),
 			}})
 
 		default:
@@ -789,12 +767,11 @@ func sweepIf(
 	sk ir.StmtIf,
 	deadLocals map[uint32]bool,
 	live []bool,
-	localPtrs map[ir.ExpressionHandle]uint32,
 ) ir.Statement {
 	return ir.Statement{Kind: ir.StmtIf{
 		Condition: sk.Condition,
-		Accept:    doSweepBlock(fn, sk.Accept, deadLocals, live, localPtrs),
-		Reject:    doSweepBlock(fn, sk.Reject, deadLocals, live, localPtrs),
+		Accept:    doSweepBlock(fn, sk.Accept, deadLocals, live),
+		Reject:    doSweepBlock(fn, sk.Reject, deadLocals, live),
 	}}
 }
 
@@ -810,10 +787,9 @@ func sweepLoop(
 	kept bool,
 	deadLocals map[uint32]bool,
 	live []bool,
-	localPtrs map[ir.ExpressionHandle]uint32,
 ) (ir.Statement, bool) {
-	body := doSweepBlock(fn, sk.Body, deadLocals, live, localPtrs)
-	cont := doSweepBlock(fn, sk.Continuing, deadLocals, live, localPtrs)
+	body := doSweepBlock(fn, sk.Body, deadLocals, live)
+	cont := doSweepBlock(fn, sk.Continuing, deadLocals, live)
 	if !kept && loopBodyIsDead(body, cont, sk.BreakIf, live) {
 		return ir.Statement{}, false
 	}
@@ -904,13 +880,12 @@ func sweepSwitch(
 	sk ir.StmtSwitch,
 	deadLocals map[uint32]bool,
 	live []bool,
-	localPtrs map[ir.ExpressionHandle]uint32,
 ) ir.Statement {
 	newCases := make([]ir.SwitchCase, len(sk.Cases))
 	for ci := range sk.Cases {
 		newCases[ci] = ir.SwitchCase{
 			Value:       sk.Cases[ci].Value,
-			Body:        doSweepBlock(fn, sk.Cases[ci].Body, deadLocals, live, localPtrs),
+			Body:        doSweepBlock(fn, sk.Cases[ci].Body, deadLocals, live),
 			FallThrough: sk.Cases[ci].FallThrough,
 		}
 	}
@@ -969,13 +944,12 @@ func calleeHasSideEffects(mod *ir.Module, fh ir.FunctionHandle) bool {
 }
 
 func blockHasSideEffects(fn *ir.Function, block ir.Block) bool {
-	localPtrs := buildLocalPtrMap(fn)
-	return blockHasSideEffectsWalk(block, localPtrs, fn)
+	return blockHasSideEffectsWalk(block, fn)
 }
 
-func blockHasSideEffectsWalk(block ir.Block, localPtrs map[ir.ExpressionHandle]uint32, fn *ir.Function) bool {
+func blockHasSideEffectsWalk(block ir.Block, fn *ir.Function) bool {
 	for i := range block {
-		if stmtHasSideEffects(block[i], localPtrs, fn) {
+		if stmtHasSideEffects(block[i], fn) {
 			return true
 		}
 	}
@@ -989,10 +963,10 @@ func blockHasSideEffectsWalk(block ir.Block, localPtrs map[ir.ExpressionHandle]u
 // Every statement kind has a case: TestStmtHasSideEffectsEveryKind fails for
 // a kind added to package ir without one, and the default keeps such a kind
 // (a side effect) until it has.
-func stmtHasSideEffects(stmt ir.Statement, localPtrs map[ir.ExpressionHandle]uint32, fn *ir.Function) bool {
+func stmtHasSideEffects(stmt ir.Statement, fn *ir.Function) bool {
 	switch sk := stmt.Kind.(type) {
 	case ir.StmtStore:
-		_, isLocal := isLocalStore(fn, sk.Pointer, localPtrs)
+		_, isLocal := resolveLocalVar(fn, sk.Pointer)
 		return !isLocal
 	case ir.StmtAtomic, ir.StmtImageStore, ir.StmtImageAtomic,
 		ir.StmtControlBarrier, ir.StmtMemoryBarrier, ir.StmtKill,
@@ -1005,33 +979,21 @@ func stmtHasSideEffects(stmt ir.Statement, localPtrs map[ir.ExpressionHandle]uin
 		// observes unless it uses the call's result.
 		return false
 	case ir.StmtIf:
-		return blockHasSideEffectsWalk(sk.Accept, localPtrs, fn) || blockHasSideEffectsWalk(sk.Reject, localPtrs, fn)
+		return blockHasSideEffectsWalk(sk.Accept, fn) || blockHasSideEffectsWalk(sk.Reject, fn)
 	case ir.StmtLoop:
-		return blockHasSideEffectsWalk(sk.Body, localPtrs, fn) || blockHasSideEffectsWalk(sk.Continuing, localPtrs, fn)
+		return blockHasSideEffectsWalk(sk.Body, fn) || blockHasSideEffectsWalk(sk.Continuing, fn)
 	case ir.StmtSwitch:
 		for ci := range sk.Cases {
-			if blockHasSideEffectsWalk(sk.Cases[ci].Body, localPtrs, fn) {
+			if blockHasSideEffectsWalk(sk.Cases[ci].Body, fn) {
 				return true
 			}
 		}
 		return false
 	case ir.StmtBlock:
-		return blockHasSideEffectsWalk(sk.Block, localPtrs, fn)
+		return blockHasSideEffectsWalk(sk.Block, fn)
 	default:
 		return true
 	}
-}
-
-// buildLocalPtrMap returns a map from ExprLocalVariable expression
-// handle to the local variable index it references.
-func buildLocalPtrMap(fn *ir.Function) map[ir.ExpressionHandle]uint32 {
-	m := make(map[ir.ExpressionHandle]uint32, len(fn.LocalVars))
-	for h, expr := range fn.Expressions {
-		if lv, ok := expr.Kind.(ir.ExprLocalVariable); ok {
-			m[ir.ExpressionHandle(h)] = uint32(lv.Variable)
-		}
-	}
-	return m
 }
 
 // resolveLocalVar follows AccessIndex and Access chains from a pointer
@@ -1061,17 +1023,4 @@ func resolveLocalVar(fn *ir.Function, h ir.ExpressionHandle) (uint32, bool) {
 		}
 	}
 	return 0, false
-}
-
-// isLocalStore checks whether a store pointer targets a local variable,
-// either directly (ExprLocalVariable) or via AccessIndex/Access chains
-// (e.g., field stores into a struct local). Returns the variable index
-// and true if the pointer resolves to a local.
-func isLocalStore(fn *ir.Function, pointer ir.ExpressionHandle, localPtrs map[ir.ExpressionHandle]uint32) (uint32, bool) {
-	// Fast path: direct local variable pointer.
-	if varIdx, ok := localPtrs[pointer]; ok {
-		return varIdx, true
-	}
-	// Slow path: follow AccessIndex/Access chains.
-	return resolveLocalVar(fn, pointer)
 }

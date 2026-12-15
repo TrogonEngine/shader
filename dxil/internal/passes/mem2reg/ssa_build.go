@@ -136,8 +136,8 @@ func selectStructuredCandidates(ctx *promotionContext) map[uint32]struct{} {
 	// loop (`var j = i;` lowers to one) was already gone when the loop
 	// disqualified the variable, and the loop then read an
 	// uninitialized alloca.
-	dropLoopStoredCandidates(&ctx.localPtrs, out, ctx.fn.Body)
-	dropUnmergeableSwitchCandidates(&ctx.localPtrs, out, ctx.fn.Body)
+	dropLoopStoredCandidates(ctx.fn, out, ctx.fn.Body)
+	dropUnmergeableSwitchCandidates(ctx.fn, out, ctx.fn.Body)
 	return out
 }
 
@@ -148,30 +148,30 @@ func selectStructuredCandidates(ctx *promotionContext) map[uint32]struct{} {
 // (its end branches to the next case), or a missing default (the last
 // comparison branches to the merge). Those variables keep their alloca,
 // which is always right.
-func dropUnmergeableSwitchCandidates(ptrs *localPtr, candidates map[uint32]struct{}, block []ir.Statement) {
+func dropUnmergeableSwitchCandidates(fn *ir.Function, candidates map[uint32]struct{}, block []ir.Statement) {
 	for i := range block {
 		switch sk := block[i].Kind.(type) {
 		case ir.StmtSwitch:
 			if !switchMergeIsCaseEnds(sk) {
 				stored := make(map[uint32]struct{})
 				for ci := range sk.Cases {
-					collectStores(ptrs, candidates, []ir.Statement(sk.Cases[ci].Body), stored)
+					collectStores(fn, candidates, []ir.Statement(sk.Cases[ci].Body), stored)
 				}
 				for v := range stored {
 					delete(candidates, v)
 				}
 			}
 			for ci := range sk.Cases {
-				dropUnmergeableSwitchCandidates(ptrs, candidates, sk.Cases[ci].Body)
+				dropUnmergeableSwitchCandidates(fn, candidates, sk.Cases[ci].Body)
 			}
 		case ir.StmtBlock:
-			dropUnmergeableSwitchCandidates(ptrs, candidates, sk.Block)
+			dropUnmergeableSwitchCandidates(fn, candidates, sk.Block)
 		case ir.StmtIf:
-			dropUnmergeableSwitchCandidates(ptrs, candidates, sk.Accept)
-			dropUnmergeableSwitchCandidates(ptrs, candidates, sk.Reject)
+			dropUnmergeableSwitchCandidates(fn, candidates, sk.Accept)
+			dropUnmergeableSwitchCandidates(fn, candidates, sk.Reject)
 		case ir.StmtLoop:
-			dropUnmergeableSwitchCandidates(ptrs, candidates, sk.Body)
-			dropUnmergeableSwitchCandidates(ptrs, candidates, sk.Continuing)
+			dropUnmergeableSwitchCandidates(fn, candidates, sk.Body)
+			dropUnmergeableSwitchCandidates(fn, candidates, sk.Continuing)
 		}
 	}
 }
@@ -219,21 +219,21 @@ func hasInnerBreak(block []ir.Statement, tail bool) bool {
 
 // dropLoopStoredCandidates removes from candidates every variable stored
 // inside any loop of block, at any depth.
-func dropLoopStoredCandidates(ptrs *localPtr, candidates map[uint32]struct{}, block []ir.Statement) {
+func dropLoopStoredCandidates(fn *ir.Function, candidates map[uint32]struct{}, block []ir.Statement) {
 	for i := range block {
 		switch sk := block[i].Kind.(type) {
 		case ir.StmtLoop:
-			for v := range collectLoopStores(ptrs, candidates, sk) {
+			for v := range collectLoopStores(fn, candidates, sk) {
 				delete(candidates, v)
 			}
 		case ir.StmtBlock:
-			dropLoopStoredCandidates(ptrs, candidates, sk.Block)
+			dropLoopStoredCandidates(fn, candidates, sk.Block)
 		case ir.StmtIf:
-			dropLoopStoredCandidates(ptrs, candidates, sk.Accept)
-			dropLoopStoredCandidates(ptrs, candidates, sk.Reject)
+			dropLoopStoredCandidates(fn, candidates, sk.Accept)
+			dropLoopStoredCandidates(fn, candidates, sk.Reject)
 		case ir.StmtSwitch:
 			for ci := range sk.Cases {
-				dropLoopStoredCandidates(ptrs, candidates, sk.Cases[ci].Body)
+				dropLoopStoredCandidates(fn, candidates, sk.Cases[ci].Body)
 			}
 		}
 	}
@@ -303,7 +303,7 @@ func (w *phiWalker) walkBlock(blk *[]ir.Statement) blockExit {
 			out = append(out, stmt)
 			exit = exitOther
 		case ir.StmtStore:
-			if v, ok := w.ctx.localPtrs[sk.Pointer]; ok {
+			if v, ok := localVarOf(w.ctx.fn, sk.Pointer); ok {
 				if _, isCand := w.candidates[v]; isCand {
 					w.currentValue[v] = sk.Value
 					continue // drop the store
@@ -569,7 +569,7 @@ func (w *phiWalker) handleLoop(stmtPtr *ir.Statement) []ir.Statement {
 	// Disqualify candidates whose value escapes through the loop
 	// back-edge (i.e., are stored anywhere inside the body or
 	// continuing). They keep their alloca lowering for now.
-	storedInLoop := collectLoopStores(&w.ctx.localPtrs, w.candidates, sk)
+	storedInLoop := collectLoopStores(w.ctx.fn, w.candidates, sk)
 	if len(storedInLoop) > 0 {
 		for v := range storedInLoop {
 			delete(w.candidates, v)
@@ -592,35 +592,35 @@ func (w *phiWalker) handleLoop(stmtPtr *ir.Statement) []ir.Statement {
 
 // collectLoopStores returns the set of candidate variables that have
 // at least one StmtStore inside the loop body or continuing.
-func collectLoopStores(ptrs *localPtr, candidates map[uint32]struct{}, sk ir.StmtLoop) map[uint32]struct{} {
+func collectLoopStores(fn *ir.Function, candidates map[uint32]struct{}, sk ir.StmtLoop) map[uint32]struct{} {
 	out := make(map[uint32]struct{})
-	collectStores(ptrs, candidates, []ir.Statement(sk.Body), out)
-	collectStores(ptrs, candidates, []ir.Statement(sk.Continuing), out)
+	collectStores(fn, candidates, []ir.Statement(sk.Body), out)
+	collectStores(fn, candidates, []ir.Statement(sk.Continuing), out)
 	return out
 }
 
 // collectStores recursively scans block looking for StmtStore
 // targeting any candidate. Result accumulates in out.
-func collectStores(ptrs *localPtr, candidates map[uint32]struct{}, block []ir.Statement, out map[uint32]struct{}) {
+func collectStores(fn *ir.Function, candidates map[uint32]struct{}, block []ir.Statement, out map[uint32]struct{}) {
 	for i := range block {
 		switch sk := block[i].Kind.(type) {
 		case ir.StmtStore:
-			if v, ok := (*ptrs)[sk.Pointer]; ok {
+			if v, ok := localVarOf(fn, sk.Pointer); ok {
 				if _, isCand := candidates[v]; isCand {
 					out[v] = struct{}{}
 				}
 			}
 		case ir.StmtBlock:
-			collectStores(ptrs, candidates, []ir.Statement(sk.Block), out)
+			collectStores(fn, candidates, []ir.Statement(sk.Block), out)
 		case ir.StmtIf:
-			collectStores(ptrs, candidates, []ir.Statement(sk.Accept), out)
-			collectStores(ptrs, candidates, []ir.Statement(sk.Reject), out)
+			collectStores(fn, candidates, []ir.Statement(sk.Accept), out)
+			collectStores(fn, candidates, []ir.Statement(sk.Reject), out)
 		case ir.StmtLoop:
-			collectStores(ptrs, candidates, []ir.Statement(sk.Body), out)
-			collectStores(ptrs, candidates, []ir.Statement(sk.Continuing), out)
+			collectStores(fn, candidates, []ir.Statement(sk.Body), out)
+			collectStores(fn, candidates, []ir.Statement(sk.Continuing), out)
 		case ir.StmtSwitch:
 			for ci := range sk.Cases {
-				collectStores(ptrs, candidates, []ir.Statement(sk.Cases[ci].Body), out)
+				collectStores(fn, candidates, []ir.Statement(sk.Cases[ci].Body), out)
 			}
 		}
 	}
