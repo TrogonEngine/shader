@@ -38,7 +38,7 @@ func TestControlDepsLinearInNesting(t *testing.T) {
 	const depth = 30
 	mod, fn := nestedLoops(depth)
 	live := markLive(mod, fn)
-	cd := controlDeps{mod: mod, fn: fn, live: live, deadLocals: findDeadLocals(fn, live), localPtrs: buildLocalPtrMap(fn)}
+	cd := controlDeps{mod: mod, fn: fn, live: live, deadLocals: findDeadLocals(fn, live)}
 	cd.block(fn.Body, false, false)
 	// Each loop has a body, a continuing and an if with two branches, each
 	// walked for at most the two break/continue settings.
