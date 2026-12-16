@@ -2940,7 +2940,9 @@ func reachableGlobalsForEntry(irMod *ir.Module, ep *ir.EntryPoint) map[ir.Global
 	// collectFromLiveExprs marks globals reachable from a set of live
 	// expression handles within a function, following sub-expression
 	// references transitively.
-	seen := make(map[ir.ExpressionHandle]bool)
+	// followExpr only ever walks the entry point's own arena, so seen is
+	// indexed by its handles.
+	seen := make([]bool, len(ep.Function.Expressions))
 	var followExpr func(fn *ir.Function, h ir.ExpressionHandle)
 	followExpr = func(fn *ir.Function, h ir.ExpressionHandle) {
 		if int(h) >= len(fn.Expressions) || seen[h] {
