@@ -1,16 +1,20 @@
-# shader
+# Trogon Shader
 
-TrogonEngine’s fork of [gogpu/naga](https://github.com/gogpu/naga) compiles WGSL to SPIR-V, MSL, HLSL, GLSL and experimental DXIL in Go. It also reads SPIR-V and supports GLSL input in preview.
+A shader compiler in Go. It turns WGSL into SPIR-V, MSL, HLSL, GLSL and experimental DXIL. It also reads SPIR-V, and GLSL in preview.
 
-## Use in Go
+[Guide](https://trogonengine.github.io/guide/#shader) · [All modules](https://trogonengine.github.io/#modules) · Fork of [gogpu/naga](https://github.com/gogpu/naga)
 
-With Go 1.25 or later, run this in your application module:
+## Install
 
 ```sh
 go get github.com/trogonengine/shader@main
 ```
 
-Import `github.com/trogonengine/shader`. Call `spirvBytes, err := naga.Compile(source)` for WGSL to SPIR-V. See [examples](example_test.go) for validation, overrides and other targets.
+The package name is `naga`. Needs Go 1.25 or later. Use `@main`: the older tags come from upstream and carry its module path.
+
+## Use in Go
+
+`spirvBytes, err := naga.Compile(source)` compiles WGSL to SPIR-V. The [examples](example_test.go) cover validation, overrides and the other targets.
 
 ## Compile from the command line
 
@@ -24,6 +28,11 @@ nagac -o shader.spv snapshot/testdata/own/in/compute_basic.wgsl
 Put Go’s bin directory on `PATH` before running `nagac`.
 Use [spvdis](cmd/spvdis) to inspect SPIR-V or [dxilval](cmd/dxilval) to validate DXIL on Windows.
 
-[Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+## Documentation
 
-The compiler follows [Rust naga](https://github.com/gfx-rs/wgpu/tree/trunk/naga)’s design and tests against its [shader corpus](snapshot/testdata/rust/README.md).
+- [Architecture](docs/ARCHITECTURE.md)
+- [Contributing](CONTRIBUTING.md)
+
+## License
+
+[MIT](LICENSE). The compiler follows the design of [Rust naga](https://github.com/gfx-rs/wgpu/tree/trunk/naga) and tests against its [shader corpus](snapshot/testdata/rust/README.md).
