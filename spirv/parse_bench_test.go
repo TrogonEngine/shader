@@ -6,8 +6,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/gogpu/naga/spirv"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/spirv"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // BenchmarkParse measures Parse (the SPIR-V frontend, SPIR-V to IR) on the
