@@ -10,7 +10,7 @@ import (
 // parseFunction parses one OpFunction through OpFunctionEnd into
 // Module.Functions, and records the entry point that uses it for its wrapper.
 func (p *parser) parseFunction() error {
-	p.lookupExpression = make(map[uint32]lookupExpression)
+	p.lookupExpression.reset()
 
 	resultTypeID, err := p.next()
 	if err != nil {
@@ -108,7 +108,7 @@ func (p *parser) parseFunction() error {
 	// IR reference comparison sees that order.
 	for i, param := range parameters {
 		handle := appendExpression(&fn, ir.ExprFunctionArgument{Index: uint32(i)})
-		p.lookupExpression[param.id] = lookupExpression{handle: handle, typeID: param.typeID}
+		p.lookupExpression.set(param.id, lookupExpression{handle: handle, typeID: param.typeID})
 	}
 	fs.parameterSampling = make([]samplingFlags, len(fn.Arguments))
 
@@ -223,7 +223,7 @@ func (p *parser) makeExpressionStorage(fs *functionState) error {
 	for _, id := range variableIDs {
 		variable := p.lookupVariable[id]
 		handle := appendExpression(fs.fn, ir.ExprGlobalVariable{Variable: variable.handle})
-		p.lookupExpression[id] = lookupExpression{handle: handle, typeID: variable.typeID}
+		p.lookupExpression.set(id, lookupExpression{handle: handle, typeID: variable.typeID})
 		if variable.sampler != nil {
 			// The sampler half of a combined image sampler has no SPIR-V id of
 			// its own; its expression is created here so a load of the
@@ -243,7 +243,7 @@ func (p *parser) makeExpressionStorage(fs *functionState) error {
 	for _, id := range constantIDs {
 		constant := p.lookupConstant[id]
 		handle := appendExpression(fs.fn, constant.kind.expressionKind())
-		p.lookupExpression[id] = lookupExpression{handle: handle, typeID: constant.typeID}
+		p.lookupExpression.set(id, lookupExpression{handle: handle, typeID: constant.typeID})
 	}
 	return nil
 }
@@ -256,7 +256,7 @@ func (p *parser) appendPhiStores(fs *functionState) error {
 	for _, phi := range fs.phis {
 		phiPointer := appendExpression(fs.fn, ir.ExprLocalVariable{Variable: phi.local})
 		for _, source := range phi.expressions {
-			lookup, ok := p.lookupExpression[source.id]
+			lookup, ok := p.lookupExpression.get(source.id)
 			if !ok {
 				return errInvalidID(source.id)
 			}
@@ -307,7 +307,7 @@ func (p *parser) appendPhiStores(fs *functionState) error {
 
 // lookupExpr returns the expression table entry of an id.
 func (p *parser) lookupExpr(id uint32) (lookupExpression, error) {
-	lookup, ok := p.lookupExpression[id]
+	lookup, ok := p.lookupExpression.get(id)
 	if !ok {
 		return lookupExpression{}, errInvalidID(id)
 	}
@@ -325,7 +325,7 @@ func (p *parser) handleOf(id uint32, fs *functionState, consumer *emitter, block
 
 // storeExpression records the expression one instruction produced.
 func (p *parser) storeExpression(id, typeID uint32, blockID uint32, handle ir.ExpressionHandle) {
-	p.lookupExpression[id] = lookupExpression{handle: handle, typeID: typeID, blockID: blockID}
+	p.lookupExpression.set(id, lookupExpression{handle: handle, typeID: typeID, blockID: blockID})
 }
 
 // flushBeforeStatement puts the expressions collected so far into an Emit

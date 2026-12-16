@@ -141,8 +141,8 @@ type parser struct {
 	// global, so a post-parse phase reports the declaration it refuses.
 	globalOffsets map[ir.GlobalVariableHandle]uint32
 	// lookupExpression is the table of the function being parsed; it is
-	// cleared when the next function starts.
-	lookupExpression map[uint32]lookupExpression
+	// emptied when the next function starts.
+	lookupExpression exprTable
 	// storageExpressions counts the global and constant expressions every
 	// function parsed so far got, bounded by maxStorageExpressions.
 	storageExpressions int
@@ -359,15 +359,18 @@ func (p *parser) parseHeader() error {
 	if major != 1 || minor > 6 {
 		return errInvalidHeader
 	}
+	// Generator magic number, then the id bound, then the schema.
 	if _, err := p.next(); err != nil {
+		return err
+	}
+	bound, err := p.next()
+	if err != nil {
 		return err
 	}
 	if _, err := p.next(); err != nil {
 		return err
 	}
-	if _, err := p.next(); err != nil {
-		return err
-	}
+	p.lookupExpression.init(bound, len(p.data)/4)
 	return nil
 }
 
