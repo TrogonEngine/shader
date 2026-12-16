@@ -8,7 +8,7 @@ package front
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestBuiltinTextureQueryLodShape checks that textureQueryLod becomes an

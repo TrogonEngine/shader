@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/spirv"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/spirv"
 )
 
 // spvIRAwaitingPhase lists the Rust IR snapshots of SPIR-V input whose module

@@ -7,9 +7,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/internal/typifier"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/internal/typifier"
+	"github.com/trogonengine/shader/ir"
 )
 
 // manyScalarOutputsVS has nine output elements that pack into three rows:

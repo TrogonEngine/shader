@@ -6,7 +6,7 @@ package codegen
 import (
 	"fmt"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // fragDepthRangeName is the pointer to the range of the frag_depth clamp,

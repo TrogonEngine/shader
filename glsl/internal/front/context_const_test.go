@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/internal/consteval"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/consteval"
+	"github.com/trogonengine/shader/ir"
 )
 
 // appendRawExpr appends an expression without the constant evaluator, so the

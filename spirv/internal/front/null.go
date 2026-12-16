@@ -3,7 +3,7 @@ package front
 import (
 	"math"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // generateDefaultBuiltIn returns the default value of an output built-in, so

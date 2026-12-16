@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // TestRustInputSpecDirectives: each directive the harness adds names a

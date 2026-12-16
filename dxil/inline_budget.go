@@ -1,9 +1,9 @@
 package dxil
 
 import (
-	"github.com/gogpu/naga/internal/irutil"
-	"github.com/gogpu/naga/internal/unsupported"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/irutil"
+	"github.com/trogonengine/shader/internal/unsupported"
+	"github.com/trogonengine/shader/ir"
 )
 
 // maxInlinedEntryPointSize bounds the size of an entry point after every

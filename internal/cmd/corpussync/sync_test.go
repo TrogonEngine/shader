@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/internal/testcorpus"
-	"github.com/gogpu/naga/internal/testtools"
+	"github.com/trogonengine/shader/internal/testcorpus"
+	"github.com/trogonengine/shader/internal/testtools"
 )
 
 // fakeUpstream builds a git repository shaped like gfx-rs/wgpu with the given

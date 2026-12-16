@@ -3,7 +3,7 @@ package codegen
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // A constant handle outside the module is written by its fallback name, not

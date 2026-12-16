@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // flattenTestModule builds the arenas the FlattenCompose cases share.

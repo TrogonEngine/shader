@@ -3,7 +3,7 @@ package irutil
 import (
 	"fmt"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // SingleExitSwitchReturns returns m with one exit in every helper function

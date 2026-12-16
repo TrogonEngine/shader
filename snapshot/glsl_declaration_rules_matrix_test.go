@@ -24,9 +24,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/glsl"
-	"github.com/gogpu/naga/internal/testtools"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/glsl"
+	"github.com/trogonengine/shader/internal/testtools"
+	"github.com/trogonengine/shader/ir"
 )
 
 // glslDeclarationRulesMatrix is the matrix: the shared-variable rule, the

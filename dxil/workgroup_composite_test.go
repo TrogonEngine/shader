@@ -6,10 +6,10 @@ package dxil
 import (
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/dxil/internal/module"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/valid"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/dxil/internal/module"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/valid"
 )
 
 // workgroupCompositeCases are workgroup variables of every composite shape a

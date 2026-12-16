@@ -1,6 +1,6 @@
 package irutil
 
-import "github.com/gogpu/naga/ir"
+import "github.com/trogonengine/shader/ir"
 
 // FlattenCompose returns the components of a module-scope Compose of type ty,
 // spread the way a vector constant spells them out: one handle per lane.

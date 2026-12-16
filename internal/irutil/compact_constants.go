@@ -1,6 +1,6 @@
 package irutil
 
-import "github.com/gogpu/naga/ir"
+import "github.com/trogonengine/shader/ir"
 
 // KeepUnused selects whether Compact keeps the functions, global variables
 // and named overrides nothing uses, as Rust naga's compact::KeepUnused.

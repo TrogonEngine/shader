@@ -3,7 +3,7 @@ package irutil
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // --- IsAbstractType tests ---

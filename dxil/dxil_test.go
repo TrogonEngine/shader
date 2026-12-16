@@ -7,12 +7,12 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/dxil/internal/container"
-	"github.com/gogpu/naga/dxil/internal/module"
-	"github.com/gogpu/naga/dxil/internal/viewid"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/dxil/internal/container"
+	"github.com/trogonengine/shader/dxil/internal/module"
+	"github.com/trogonengine/shader/dxil/internal/viewid"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 func TestCompile_NilModule(t *testing.T) {

@@ -5,14 +5,14 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/dxil"
-	"github.com/gogpu/naga/glsl"
-	"github.com/gogpu/naga/hlsl"
-	"github.com/gogpu/naga/msl"
-	"github.com/gogpu/naga/spirv"
-	"github.com/gogpu/naga/valid"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/dxil"
+	"github.com/trogonengine/shader/glsl"
+	"github.com/trogonengine/shader/hlsl"
+	"github.com/trogonengine/shader/msl"
+	"github.com/trogonengine/shader/spirv"
+	"github.com/trogonengine/shader/valid"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // concurrentShader touches what backends rewrite on their way: a storage

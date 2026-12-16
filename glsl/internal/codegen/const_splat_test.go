@@ -7,8 +7,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gogpu/naga/internal/typifier"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/typifier"
+	"github.com/trogonengine/shader/ir"
 )
 
 // constWriter returns a writer for module with the module's types, as

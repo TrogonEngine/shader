@@ -3,8 +3,8 @@ package codegen
 import (
 	"testing"
 
-	"github.com/gogpu/naga/internal/typifier"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/typifier"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestPackedVec3ScalarGuards covers the defensive branches of the packed-vec3

@@ -6,9 +6,9 @@ package front
 // per-function state lives in Context (context.go).
 
 import (
-	"github.com/gogpu/naga/frontend"
-	"github.com/gogpu/naga/internal/registry"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/frontend"
+	"github.com/trogonengine/shader/internal/registry"
+	"github.com/trogonengine/shader/ir"
 )
 
 // shaderMeta is what the shader says about the pipeline it feeds, Rust naga's

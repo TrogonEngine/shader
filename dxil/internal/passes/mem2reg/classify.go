@@ -1,8 +1,8 @@
 package mem2reg
 
 import (
-	"github.com/gogpu/naga/internal/irutil"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/irutil"
+	"github.com/trogonengine/shader/ir"
 )
 
 // localVarOf reports the variable index i when expression h of fn is

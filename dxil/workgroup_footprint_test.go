@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/ir"
 )
 
 // DXC's validator refuses an entry point whose thread group shared memory

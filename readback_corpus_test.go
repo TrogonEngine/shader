@@ -10,16 +10,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/dxil"
-	"github.com/gogpu/naga/glsl"
-	"github.com/gogpu/naga/hlsl"
-	"github.com/gogpu/naga/internal/dxcvalidator"
-	"github.com/gogpu/naga/internal/readback"
-	"github.com/gogpu/naga/internal/testtools"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/msl"
-	"github.com/gogpu/naga/spirv"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/dxil"
+	"github.com/trogonengine/shader/glsl"
+	"github.com/trogonengine/shader/hlsl"
+	"github.com/trogonengine/shader/internal/dxcvalidator"
+	"github.com/trogonengine/shader/internal/readback"
+	"github.com/trogonengine/shader/internal/testtools"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/msl"
+	"github.com/trogonengine/shader/spirv"
 )
 
 // readbackDir is the GPU readback corpus. gogpu/wgpu finds it in the naga

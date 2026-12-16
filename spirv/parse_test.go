@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gogpu/naga/spirv/internal/spvenums"
+	"github.com/trogonengine/shader/spirv/internal/spvenums"
 )
 
 // TestParseErrorShape: a malformed module is a *ParseError carrying the

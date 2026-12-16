@@ -2,9 +2,9 @@
 package codegen
 
 import (
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/spirv/internal/spvenums"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/spirv/internal/spvenums"
 )
 
 // Version represents a SPIR-V version.

@@ -7,9 +7,9 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/dxil"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/dxil"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // dxilBenchShaders are gg's production shaders the DX12 backend compiles,

@@ -21,12 +21,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/frontend"
-	"github.com/gogpu/naga/glsl"
-	"github.com/gogpu/naga/hlsl"
-	"github.com/gogpu/naga/internal/testtools"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/msl"
+	"github.com/trogonengine/shader/frontend"
+	"github.com/trogonengine/shader/glsl"
+	"github.com/trogonengine/shader/hlsl"
+	"github.com/trogonengine/shader/internal/testtools"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/msl"
 )
 
 // plainUniformCase is one dialect's plain-uniform shader together with the same

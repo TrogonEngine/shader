@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // atomicAccess records what a module accesses with atomic operations, Rust

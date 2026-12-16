@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestHLSL_SubgroupElect: subgroupElect lowers to WaveIsFirstLane (the WGSL

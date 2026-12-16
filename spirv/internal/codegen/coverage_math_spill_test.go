@@ -3,9 +3,9 @@ package codegen
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/spirv/internal/spvenums"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/spirv/internal/spvenums"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // ---------------------------------------------------------------------------

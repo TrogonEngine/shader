@@ -1,7 +1,7 @@
 package front
 
 import (
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // lookupFunction is a parsed function: its handle in Module.Functions and its

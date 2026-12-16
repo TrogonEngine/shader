@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/hlsl"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/hlsl"
 )
 
 // TestShaderModelRefused: a feature above Options.ShaderModel is a

@@ -6,11 +6,11 @@ package msl
 import (
 	"fmt"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/internal/entrypoint"
-	"github.com/gogpu/naga/internal/unsupported"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/msl/internal/codegen"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/internal/entrypoint"
+	"github.com/trogonengine/shader/internal/unsupported"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/msl/internal/codegen"
 )
 
 // Version represents an MSL language version.

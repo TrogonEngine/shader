@@ -3,7 +3,7 @@ package irutil
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // overrideCompactModule: override 0 "used" (no default) is read by the entry

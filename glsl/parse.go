@@ -3,10 +3,10 @@ package glsl
 import (
 	"fmt"
 
-	"github.com/gogpu/naga/frontend"
-	"github.com/gogpu/naga/glsl/internal/front"
-	"github.com/gogpu/naga/internal/errfmt"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/frontend"
+	"github.com/trogonengine/shader/glsl/internal/front"
+	"github.com/trogonengine/shader/internal/errfmt"
+	"github.com/trogonengine/shader/ir"
 )
 
 // ParseOptions configures [Parse]. The zero value parses a vertex shader with

@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga"
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/glsl"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/valid"
+	naga "github.com/trogonengine/shader"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/glsl"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/valid"
 )
 
 // overrideOpsShader (testdata/overrides/ops.wgsl) stores the value of every

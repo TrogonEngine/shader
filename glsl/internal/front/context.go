@@ -9,10 +9,10 @@ package front
 import (
 	"errors"
 
-	"github.com/gogpu/naga/internal/consteval"
-	"github.com/gogpu/naga/internal/irutil"
-	"github.com/gogpu/naga/internal/typifier"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/consteval"
+	"github.com/trogonengine/shader/internal/irutil"
+	"github.com/trogonengine/shader/internal/typifier"
+	"github.com/trogonengine/shader/ir"
 )
 
 // exprPosKind is the kind of an exprPos.

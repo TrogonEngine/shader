@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/ir"
 )
 
 // The error paths of the runtime-sized array bound (P0-MSL-100, P2-TEST-015).

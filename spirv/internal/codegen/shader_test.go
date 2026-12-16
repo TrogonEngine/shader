@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/internal/testtools"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/spirv/internal/spvenums"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/internal/testtools"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/spirv/internal/spvenums"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // TestCompileVertexShader tests end-to-end compilation of a vertex shader with vertex attributes.

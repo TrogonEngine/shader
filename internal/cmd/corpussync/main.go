@@ -30,7 +30,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/gogpu/naga/internal/testcorpus"
+	"github.com/trogonengine/shader/internal/testcorpus"
 )
 
 func main() {

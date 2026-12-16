@@ -1,8 +1,8 @@
 package front
 
 import (
-	"github.com/gogpu/naga/frontend"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/frontend"
+	"github.com/trogonengine/shader/ir"
 )
 
 // combinedSamplerSplit is one combined image sampler the module declares: the

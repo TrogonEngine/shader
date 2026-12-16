@@ -14,7 +14,7 @@ package valid
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // blendSrcIndex returns a pointer to a blend source index for bindings.

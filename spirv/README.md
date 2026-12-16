@@ -1,6 +1,6 @@
 # SPIR-V
 
-Import `github.com/gogpu/naga/spirv` to read a SPIR-V binary or compile a shader module.
+Import `github.com/trogonengine/shader/spirv` to read a SPIR-V binary or compile a shader module.
 
 ```go
 module, _, err := spirv.Parse(data, spirv.ParseOptions{})

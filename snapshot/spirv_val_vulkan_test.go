@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga"
-	"github.com/gogpu/naga/internal/testtools"
-	"github.com/gogpu/naga/spirv"
+	naga "github.com/trogonengine/shader"
+	"github.com/trogonengine/shader/internal/testtools"
+	"github.com/trogonengine/shader/spirv"
 )
 
 // spirvVulkanTargets are the SPIR-V versions consumers write, each validated

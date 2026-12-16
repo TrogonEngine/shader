@@ -21,12 +21,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/hlsl"
-	"github.com/gogpu/naga/internal/testtools"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/msl"
-	"github.com/gogpu/naga/spirv"
-	"github.com/gogpu/naga/valid"
+	"github.com/trogonengine/shader/hlsl"
+	"github.com/trogonengine/shader/internal/testtools"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/msl"
+	"github.com/trogonengine/shader/spirv"
+	"github.com/trogonengine/shader/valid"
 )
 
 // gatherOffsetConst builds a constant ivec2 offset, the shape

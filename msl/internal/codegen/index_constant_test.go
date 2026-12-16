@@ -3,7 +3,7 @@ package codegen
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestIndexConstantValue covers the constant resolution Restrict bounds checks

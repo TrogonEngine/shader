@@ -6,12 +6,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/gogpu/naga/dxil/internal/module"
-	"github.com/gogpu/naga/dxil/internal/viewid"
-	"github.com/gogpu/naga/internal/consteval"
-	"github.com/gogpu/naga/internal/d3d"
-	"github.com/gogpu/naga/internal/typifier"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/dxil/internal/module"
+	"github.com/trogonengine/shader/dxil/internal/viewid"
+	"github.com/trogonengine/shader/internal/consteval"
+	"github.com/trogonengine/shader/internal/d3d"
+	"github.com/trogonengine/shader/internal/typifier"
+	"github.com/trogonengine/shader/ir"
 )
 
 // outputStoreKey identifies a specific struct member within an

@@ -3,7 +3,7 @@ package consteval
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 func TestScalarOf(t *testing.T) {

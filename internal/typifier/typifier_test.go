@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/internal/ssa"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/ssa"
+	"github.com/trogonengine/shader/ir"
 )
 
 // resolve types fn's expressions up to h and returns the type of h: the

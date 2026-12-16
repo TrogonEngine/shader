@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gogpu/naga/valid"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/valid"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // TestMissingCapabilitiesMatchesValidation: over the WGSL corpus (Rust's

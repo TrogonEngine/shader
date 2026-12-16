@@ -31,9 +31,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/glsl"
-	"github.com/gogpu/naga/internal/testtools"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/glsl"
+	"github.com/trogonengine/shader/internal/testtools"
+	"github.com/trogonengine/shader/ir"
 )
 
 // glslangInstall is the install hint printed when glslangValidator is missing,

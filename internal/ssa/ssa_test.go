@@ -3,7 +3,7 @@ package ssa
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // kindName names the case of a type switch over ir kinds that kind takes.

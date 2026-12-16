@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/glsl"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/glsl"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestRestrictBoundsChecks compares the GLSL of shaders that index arrays,

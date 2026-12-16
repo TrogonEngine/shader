@@ -3,7 +3,7 @@ package valid_test
 import (
 	"testing"
 
-	"github.com/gogpu/naga/valid"
+	"github.com/trogonengine/shader/valid"
 )
 
 // stageRestrictionCases are operations Rust naga's validator allows only in

@@ -11,10 +11,10 @@ import (
 	"sort"
 	"unicode/utf8"
 
-	"github.com/gogpu/naga/frontend"
-	"github.com/gogpu/naga/internal/registry"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/spirv/internal/spvenums"
+	"github.com/trogonengine/shader/frontend"
+	"github.com/trogonengine/shader/internal/registry"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/spirv/internal/spvenums"
 )
 
 // magicWord is the first word of every SPIR-V module.

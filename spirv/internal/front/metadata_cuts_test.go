@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/spirv/internal/spvenums"
+	"github.com/trogonengine/shader/spirv/internal/spvenums"
 )
 
 // metadataCase is one module-level metadata instruction with its operands and

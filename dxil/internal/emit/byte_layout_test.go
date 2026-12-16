@@ -3,7 +3,7 @@ package emit
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // Unit tests for the byte-layout helper elemByteSize.

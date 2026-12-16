@@ -10,7 +10,7 @@ package consteval
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // constLocalArena is a testArena that also implements LocalConstResolver.

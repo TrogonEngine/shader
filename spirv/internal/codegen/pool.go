@@ -3,7 +3,7 @@ package codegen
 import (
 	"sync"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // maxPooledArenaWords is the largest word arena (1 MiB) a Backend may hold

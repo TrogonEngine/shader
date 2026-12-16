@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/hlsl"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/hlsl"
 )
 
 // returnInSwitchInLoop is the helper of the readback case

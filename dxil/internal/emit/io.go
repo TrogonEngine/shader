@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/gogpu/naga/dxil/internal/module"
-	"github.com/gogpu/naga/internal/d3d"
-	"github.com/gogpu/naga/internal/ssa"
-	"github.com/gogpu/naga/internal/unsupported"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/dxil/internal/module"
+	"github.com/trogonengine/shader/internal/d3d"
+	"github.com/trogonengine/shader/internal/ssa"
+	"github.com/trogonengine/shader/internal/unsupported"
+	"github.com/trogonengine/shader/ir"
 )
 
 // emitInputLoads emits dx.op.loadInput calls for each entry point argument.

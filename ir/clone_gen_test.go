@@ -11,8 +11,8 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // corpusModules lowers every WGSL shader under the repository's test data

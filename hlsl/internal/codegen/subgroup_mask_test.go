@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/internal/subgroupmask"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/subgroupmask"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestHLSL_SubgroupMaskBuiltins: each mask argument initializes from

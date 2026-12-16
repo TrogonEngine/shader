@@ -6,9 +6,9 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/hlsl"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/hlsl"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // hlslBenchShaders are real corpus shaders: two from Rust naga's snapshot

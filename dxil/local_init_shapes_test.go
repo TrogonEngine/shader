@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/dxil/internal/module"
+	"github.com/trogonengine/shader/dxil/internal/module"
 )
 
 const indexedLocalPrelude = `

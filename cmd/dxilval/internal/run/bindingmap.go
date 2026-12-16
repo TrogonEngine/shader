@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gogpu/naga/dxil"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/dxil"
+	"github.com/trogonengine/shader/ir"
 )
 
 // loadHLSLBindingMap reads the sibling .toml of a .wgsl path and returns

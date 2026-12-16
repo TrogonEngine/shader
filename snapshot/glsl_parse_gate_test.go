@@ -16,14 +16,14 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/gogpu/naga/glsl"
-	"github.com/gogpu/naga/hlsl"
-	"github.com/gogpu/naga/internal/overrides"
-	"github.com/gogpu/naga/internal/testtools"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/msl"
-	"github.com/gogpu/naga/spirv"
-	"github.com/gogpu/naga/valid"
+	"github.com/trogonengine/shader/glsl"
+	"github.com/trogonengine/shader/hlsl"
+	"github.com/trogonengine/shader/internal/overrides"
+	"github.com/trogonengine/shader/internal/testtools"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/msl"
+	"github.com/trogonengine/shader/spirv"
+	"github.com/trogonengine/shader/valid"
 )
 
 // glslMustParse is the set of vendored GLSL sources the frontend must parse

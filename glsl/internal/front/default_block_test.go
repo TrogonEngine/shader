@@ -15,8 +15,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/frontend"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/frontend"
+	"github.com/trogonengine/shader/ir"
 )
 
 // plainUniformFragment is a GL 3.30 fragment shader whose plain uniforms cover

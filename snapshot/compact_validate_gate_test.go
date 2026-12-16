@@ -18,9 +18,9 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/gogpu/naga"
-	"github.com/gogpu/naga/valid"
-	"github.com/gogpu/naga/wgsl"
+	naga "github.com/trogonengine/shader"
+	"github.com/trogonengine/shader/valid"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 func TestCompactKeepsModulesValid(t *testing.T) {

@@ -10,8 +10,8 @@ package emit
 import (
 	"testing"
 
-	"github.com/gogpu/naga/dxil/internal/module"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/dxil/internal/module"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestEmitSubgroupScanRefused: every min/max/and/or/xor scan (inclusive and

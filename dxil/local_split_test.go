@@ -8,9 +8,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gogpu/naga/internal/irutil"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/valid"
+	"github.com/trogonengine/shader/internal/irutil"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/valid"
 )
 
 // splitLocalsModule lowers src and runs splitLocalVariables on its entry

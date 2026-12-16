@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/spirv/internal/spvenums"
+	"github.com/trogonengine/shader/spirv/internal/spvenums"
 )
 
 // TestVarInitFromUniform tests that `var x = params.value;` compiles to correct SPIR-V.

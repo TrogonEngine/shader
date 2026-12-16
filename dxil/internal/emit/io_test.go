@@ -3,8 +3,8 @@ package emit
 import (
 	"testing"
 
-	"github.com/gogpu/naga/internal/ssa"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/ssa"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestIsArgRead_UnusedArgument verifies that isArgRead returns false for

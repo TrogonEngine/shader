@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/gogpu/naga/glsl"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/glsl"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestImmediateItemsPublic: glsl.Compile carries the writer's immediate

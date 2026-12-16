@@ -5,8 +5,8 @@ package entrypoint
 import (
 	"fmt"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/ir"
 )
 
 // All is the index Index returns for a nil selector in an output that holds

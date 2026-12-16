@@ -17,8 +17,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga"
-	"github.com/gogpu/naga/internal/testtools"
+	naga "github.com/trogonengine/shader"
+	"github.com/trogonengine/shader/internal/testtools"
 )
 
 // TestSpirvValBinary validates binary SPIR-V output from our naga compiler using spirv-val.

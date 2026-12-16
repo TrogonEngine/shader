@@ -6,8 +6,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/gogpu/naga/spirv"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/spirv"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // benchShaders are gg's production shaders, smallest to largest.

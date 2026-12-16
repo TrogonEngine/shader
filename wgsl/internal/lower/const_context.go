@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/gogpu/naga/internal/consteval"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/wgsl/internal/parser"
+	"github.com/trogonengine/shader/internal/consteval"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/wgsl/internal/parser"
 )
 
 // The module const context is Rust naga's ExpressionContextType::Constant(None):

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/dxil/internal/module"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/dxil/internal/module"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // wgpu's indirect-dispatch validation shader: an if/else on an `||` chain

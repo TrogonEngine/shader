@@ -3,12 +3,12 @@ package spirv
 import (
 	"fmt"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/internal/entrypoint"
-	"github.com/gogpu/naga/internal/unsupported"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/spirv/internal/codegen"
-	"github.com/gogpu/naga/spirv/internal/spvenums"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/internal/entrypoint"
+	"github.com/trogonengine/shader/internal/unsupported"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/spirv/internal/codegen"
+	"github.com/trogonengine/shader/spirv/internal/spvenums"
 )
 
 // --- Configuration types (real types, not aliases) ---

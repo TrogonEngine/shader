@@ -4,9 +4,9 @@
 package dxil
 
 import (
-	"github.com/gogpu/naga/internal/unsupported"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/valid"
+	"github.com/trogonengine/shader/internal/unsupported"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/valid"
 )
 
 // SupportedCapabilities returns the optional capabilities the DXIL backend

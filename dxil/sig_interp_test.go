@@ -7,8 +7,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/dxil/internal/container"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/dxil/internal/container"
 )
 
 // fragmentSystemValuesFS reads every fragment system value that sits in the

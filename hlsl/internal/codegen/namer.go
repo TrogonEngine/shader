@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/gogpu/naga/internal/d3d"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/d3d"
+	"github.com/trogonengine/shader/ir"
 )
 
 // namer generates unique identifiers for HLSL output.

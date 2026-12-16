@@ -33,12 +33,12 @@ Part of the [GoGPU ecosystem](https://github.com/gogpu) — Pure Go GPU computin
 ```go
 import (
     "fmt"
-    "github.com/gogpu/naga"
-    "github.com/gogpu/naga/glsl"
-    "github.com/gogpu/naga/msl"
-    "github.com/gogpu/naga/spirv"
-    "github.com/gogpu/naga/valid"
-    "github.com/gogpu/naga/wgsl"
+    "github.com/trogonengine/shader"
+    "github.com/trogonengine/shader/glsl"
+    "github.com/trogonengine/shader/msl"
+    "github.com/trogonengine/shader/spirv"
+    "github.com/trogonengine/shader/valid"
+    "github.com/trogonengine/shader/wgsl"
 )
 
 source := `

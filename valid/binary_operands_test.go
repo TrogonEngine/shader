@@ -3,7 +3,7 @@ package valid_test
 import (
 	"testing"
 
-	"github.com/gogpu/naga/valid"
+	"github.com/trogonengine/shader/valid"
 )
 
 // TestBinaryOperandTypes: the operands of a binary operator have the types

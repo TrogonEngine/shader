@@ -7,8 +7,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/glsl"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/glsl"
 )
 
 // TestScalarWidthRefusalIsUnsupported: SupportedCapabilities lists

@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/internal/irutil"
-	"github.com/gogpu/naga/wgsl"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/internal/irutil"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // fanOutChain returns a compute shader with helpers g0..gn where g(k) calls

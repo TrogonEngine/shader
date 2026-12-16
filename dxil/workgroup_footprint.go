@@ -4,8 +4,8 @@
 package dxil
 
 import (
-	"github.com/gogpu/naga/internal/unsupported"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/internal/unsupported"
+	"github.com/trogonengine/shader/ir"
 )
 
 // maxWorkgroupVariableBytes is the most thread group shared memory (TGSM,

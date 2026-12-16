@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/valid"
-	"github.com/gogpu/naga/wgsl/internal/parser"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/valid"
+	"github.com/trogonengine/shader/wgsl/internal/parser"
 )
 
 // helperCompileWGSL parses and lowers WGSL source code, returning the IR module.

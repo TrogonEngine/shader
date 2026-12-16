@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/wgsl"
+	naga "github.com/trogonengine/shader"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/wgsl"
 )
 
 // TestRONParserSmoke checks that the RON parser can parse all reference IR snapshots.

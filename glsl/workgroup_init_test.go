@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/backend"
-	"github.com/gogpu/naga/glsl"
+	"github.com/trogonengine/shader/backend"
+	"github.com/trogonengine/shader/glsl"
 )
 
 func TestZeroInitializeWorkgroupMemory(t *testing.T) {

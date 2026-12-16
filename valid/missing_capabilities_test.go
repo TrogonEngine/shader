@@ -3,8 +3,8 @@ package valid_test
 import (
 	"testing"
 
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/valid"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/valid"
 )
 
 // TestMissingCapabilitiesAgreesWithTheGates: for every feature the gate

@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gogpu/naga/internal/registry"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/wgsl/internal/parser"
+	"github.com/trogonengine/shader/internal/registry"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/wgsl/internal/parser"
 )
 
 func TestLowerSimpleVertexShader(t *testing.T) {

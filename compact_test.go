@@ -6,8 +6,8 @@ package naga_test
 import (
 	"testing"
 
-	"github.com/gogpu/naga"
-	"github.com/gogpu/naga/valid"
+	naga "github.com/trogonengine/shader"
+	"github.com/trogonengine/shader/valid"
 )
 
 const compactShader = `

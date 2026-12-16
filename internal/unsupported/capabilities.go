@@ -4,9 +4,9 @@
 package unsupported
 
 import (
-	"github.com/gogpu/naga/internal/entrypoint"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/valid"
+	"github.com/trogonengine/shader/internal/entrypoint"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/valid"
 )
 
 // Capabilities refuses a module that needs an optional capability outside

@@ -7,12 +7,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gogpu/naga/internal/consteval"
-	"github.com/gogpu/naga/internal/irutil"
-	"github.com/gogpu/naga/internal/registry"
-	"github.com/gogpu/naga/internal/typifier"
-	"github.com/gogpu/naga/ir"
-	"github.com/gogpu/naga/wgsl/internal/parser"
+	"github.com/trogonengine/shader/internal/consteval"
+	"github.com/trogonengine/shader/internal/irutil"
+	"github.com/trogonengine/shader/internal/registry"
+	"github.com/trogonengine/shader/internal/typifier"
+	"github.com/trogonengine/shader/ir"
+	"github.com/trogonengine/shader/wgsl/internal/parser"
 )
 
 // Warning represents a compiler warning (not an error).

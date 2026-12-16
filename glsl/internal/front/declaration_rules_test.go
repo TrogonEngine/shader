@@ -20,7 +20,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/ir"
 )
 
 // TestImageDeclarationClassFormat pins the class/format rule of P2-GLSLIN-023:

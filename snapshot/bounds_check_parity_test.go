@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/gogpu/naga/internal/testtools"
+	"github.com/trogonengine/shader/internal/testtools"
 )
 
 // boundsCheckDeviation records known differing opcode counts for one shader:

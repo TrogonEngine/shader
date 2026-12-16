@@ -10,9 +10,9 @@ package snapshot_test
 import (
 	"testing"
 
-	"github.com/gogpu/naga/dxil"
-	"github.com/gogpu/naga/glsl"
-	"github.com/gogpu/naga/ir"
+	"github.com/trogonengine/shader/dxil"
+	"github.com/trogonengine/shader/glsl"
+	"github.com/trogonengine/shader/ir"
 )
 
 func TestDxilSubgroupMaskValidate(t *testing.T) {
