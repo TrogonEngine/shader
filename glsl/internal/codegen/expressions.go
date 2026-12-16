@@ -5,6 +5,7 @@ package codegen
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/gogpu/naga/backend"
@@ -184,9 +185,9 @@ func (w *Writer) writeLiteral(lit ir.Literal) (string, error) {
 		}
 		return "false", nil
 	case ir.LiteralI32:
-		return fmt.Sprintf("%d", int32(v)), nil
+		return strconv.FormatInt(int64(v), 10), nil
 	case ir.LiteralU32:
-		return fmt.Sprintf("%du", uint32(v)), nil
+		return strconv.FormatUint(uint64(v), 10) + "u", nil
 	case ir.LiteralI64, ir.LiteralU64:
 		return "", errNoInt64
 	case ir.LiteralI16, ir.LiteralU16:
@@ -198,7 +199,7 @@ func (w *Writer) writeLiteral(lit ir.Literal) (string, error) {
 	case ir.LiteralF64:
 		return formatFloat64(float64(v)), nil
 	case ir.LiteralAbstractInt:
-		return fmt.Sprintf("%d", int64(v)), nil
+		return strconv.FormatInt(int64(v), 10), nil
 	case ir.LiteralAbstractFloat:
 		return formatFloat64(float64(v)), nil
 	default:
@@ -265,7 +266,7 @@ func (w *Writer) writeAccess(a ir.ExprAccess) (string, error) {
 	}
 	k, isConst := irutil.ConstIndexValue(w.module, w.currentFunction, a.Index)
 	index = w.restrictIndex(a.Base, base, index, k, isConst)
-	return w.std140Element(a.Base, fmt.Sprintf("%s[%s]", base, index)), nil
+	return w.std140Element(a.Base, base+"["+index+"]"), nil
 }
 
 // restrictIndex clamps index, which is k when isConst, to the last element
@@ -300,11 +301,11 @@ func (w *Writer) restrictIndex(base ir.ExpressionHandle, baseCode, index string,
 	case err != nil:
 		return index
 	case length.Dynamic:
-		return fmt.Sprintf("min(uint(%s), uint(%s.length()) - 1u)", index, baseCode)
+		return "min(uint(" + index + "), uint(" + baseCode + ".length()) - 1u)"
 	case isConst && k < length.Known:
 		return index
 	}
-	return fmt.Sprintf("min(uint(%s), %du)", index, length.Known-1)
+	return "min(uint(" + index + "), " + strconv.FormatUint(uint64(length.Known-1), 10) + "u)"
 }
 
 // std140Element is elem, an element of the array base points to, written as
@@ -356,12 +357,12 @@ func (w *Writer) writeAccessIndex(a ir.ExprAccessIndex) (string, error) {
 	// Rust naga always uses swizzle for vector AccessIndex.
 	if w.isVectorBase(a.Base) && a.Index < 4 {
 		components := [4]string{"x", "y", "z", "w"}
-		return fmt.Sprintf("%s.%s", base, components[a.Index]), nil
+		return base + "." + components[a.Index], nil
 	}
 
 	// For matrices, use column index notation.
-	index := w.restrictIndex(a.Base, base, fmt.Sprint(a.Index), a.Index, true)
-	return w.std140Element(a.Base, fmt.Sprintf("%s[%s]", base, index)), nil
+	index := w.restrictIndex(a.Base, base, strconv.FormatUint(uint64(a.Index), 10), a.Index, true)
+	return w.std140Element(a.Base, base+"["+index+"]"), nil
 }
 
 // isVectorBase returns true if the expression resolves to a Vector type (direct or through Pointer).
@@ -521,7 +522,7 @@ func (w *Writer) writeSplat(s ir.ExprSplat) (string, error) {
 		}
 	}
 
-	return fmt.Sprintf("%svec%d(%s)", prefix, s.Size, value), nil
+	return prefix + "vec" + strconv.FormatUint(uint64(s.Size), 10) + "(" + value + ")", nil
 }
 
 // scalarVecPrefix returns the GLSL vector prefix for a scalar kind.
@@ -648,6 +649,17 @@ func (w *Writer) writeLoad(l ir.ExprLoad) (string, error) {
 	return value, nil
 }
 
+// infix writes "(left op right)". Concatenation instead of fmt.Sprintf:
+// writeBinary runs for every binary expression.
+func infix(left, op, right string) string {
+	return "(" + left + " " + op + " " + right + ")"
+}
+
+// call2 writes "fn(a, b)".
+func call2(fn, a, b string) string {
+	return fn + "(" + a + ", " + b + ")"
+}
+
 // writeUnary writes a unary expression.
 func (w *Writer) writeUnary(u ir.ExprUnary) (string, error) {
 	operand, err := w.writeExpression(u.Expr)
@@ -657,7 +669,7 @@ func (w *Writer) writeUnary(u ir.ExprUnary) (string, error) {
 
 	switch u.Op {
 	case ir.UnaryNegate:
-		return fmt.Sprintf("-(%s)", operand), nil
+		return "-(" + operand + ")", nil
 	case ir.UnaryLogicalNot:
 		// Rust naga: "not" for vector booleans, "!" for scalars
 		isVec := false
@@ -670,11 +682,11 @@ func (w *Writer) writeUnary(u ir.ExprUnary) (string, error) {
 			}
 		}
 		if isVec {
-			return fmt.Sprintf("not(%s)", operand), nil
+			return "not(" + operand + ")", nil
 		}
-		return fmt.Sprintf("!(%s)", operand), nil
+		return "!(" + operand + ")", nil
 	case ir.UnaryBitwiseNot:
-		return fmt.Sprintf("~(%s)", operand), nil
+		return "~(" + operand + ")", nil
 	default:
 		return "", unsupported.Errorf("unsupported unary operator: %v", u.Op)
 	}
@@ -693,85 +705,85 @@ func (w *Writer) writeBinary(b ir.ExprBinary) (string, error) {
 
 	switch b.Op {
 	case ir.BinaryAdd:
-		return fmt.Sprintf("(%s + %s)", left, right), nil
+		return infix(left, "+", right), nil
 	case ir.BinarySubtract:
-		return fmt.Sprintf("(%s - %s)", left, right), nil
+		return infix(left, "-", right), nil
 	case ir.BinaryMultiply:
-		return fmt.Sprintf("(%s * %s)", left, right), nil
+		return infix(left, "*", right), nil
 	case ir.BinaryDivide:
 		if w.isIntegerBinaryExpr(b) {
 			// GLSL leaves a zero divisor and INT_MIN / -1 undefined; the
 			// helper selects a safe divisor (see writeHelperFunctions).
-			return fmt.Sprintf("naga_div(%s, %s)", left, right), nil
+			return call2("naga_div", left, right), nil
 		}
-		return fmt.Sprintf("(%s / %s)", left, right), nil
+		return infix(left, "/", right), nil
 	case ir.BinaryModulo:
 		if w.isFloatBinaryExpr(b) {
-			return fmt.Sprintf("(%s - %s * trunc(%s / %s))", left, right, left, right), nil
+			return "(" + left + " - " + right + " * trunc(" + left + " / " + right + "))", nil
 		}
 		if w.isIntegerBinaryExpr(b) {
-			return fmt.Sprintf("naga_mod(%s, %s)", left, right), nil
+			return call2("naga_mod", left, right), nil
 		}
 		// Non-integer, non-float operands cannot reach a modulo.
-		return fmt.Sprintf("(%s - %s * (%s / %s))", left, right, left, right), nil
+		return "(" + left + " - " + right + " * (" + left + " / " + right + "))", nil
 	case ir.BinaryEqual:
 		if w.isVectorBinaryExpr(b) {
-			return fmt.Sprintf("equal(%s, %s)", left, right), nil
+			return call2("equal", left, right), nil
 		}
-		return fmt.Sprintf("(%s == %s)", left, right), nil
+		return infix(left, "==", right), nil
 	case ir.BinaryNotEqual:
 		if w.isVectorBinaryExpr(b) {
-			return fmt.Sprintf("notEqual(%s, %s)", left, right), nil
+			return call2("notEqual", left, right), nil
 		}
-		return fmt.Sprintf("(%s != %s)", left, right), nil
+		return infix(left, "!=", right), nil
 	case ir.BinaryLess:
 		if w.isVectorBinaryExpr(b) {
-			return fmt.Sprintf("lessThan(%s, %s)", left, right), nil
+			return call2("lessThan", left, right), nil
 		}
-		return fmt.Sprintf("(%s < %s)", left, right), nil
+		return infix(left, "<", right), nil
 	case ir.BinaryLessEqual:
 		if w.isVectorBinaryExpr(b) {
-			return fmt.Sprintf("lessThanEqual(%s, %s)", left, right), nil
+			return call2("lessThanEqual", left, right), nil
 		}
-		return fmt.Sprintf("(%s <= %s)", left, right), nil
+		return infix(left, "<=", right), nil
 	case ir.BinaryGreater:
 		if w.isVectorBinaryExpr(b) {
-			return fmt.Sprintf("greaterThan(%s, %s)", left, right), nil
+			return call2("greaterThan", left, right), nil
 		}
-		return fmt.Sprintf("(%s > %s)", left, right), nil
+		return infix(left, ">", right), nil
 	case ir.BinaryGreaterEqual:
 		if w.isVectorBinaryExpr(b) {
-			return fmt.Sprintf("greaterThanEqual(%s, %s)", left, right), nil
+			return call2("greaterThanEqual", left, right), nil
 		}
-		return fmt.Sprintf("(%s >= %s)", left, right), nil
+		return infix(left, ">=", right), nil
 	case ir.BinaryAnd:
 		// Rust naga: boolean scalar And → &&, boolean vector → component-wise
 		if w.isBoolVectorBinaryExpr(b) {
 			return w.expandBoolVectorOp(b, left, right, "&&")
 		}
 		if w.isBooleanBinaryExpr(b) {
-			return fmt.Sprintf("(%s && %s)", left, right), nil
+			return infix(left, "&&", right), nil
 		}
-		return fmt.Sprintf("(%s & %s)", left, right), nil
+		return infix(left, "&", right), nil
 	case ir.BinaryExclusiveOr:
-		return fmt.Sprintf("(%s ^ %s)", left, right), nil
+		return infix(left, "^", right), nil
 	case ir.BinaryInclusiveOr:
 		// Rust naga: boolean scalar Or → ||, boolean vector → component-wise
 		if w.isBoolVectorBinaryExpr(b) {
 			return w.expandBoolVectorOp(b, left, right, "||")
 		}
 		if w.isBooleanBinaryExpr(b) {
-			return fmt.Sprintf("(%s || %s)", left, right), nil
+			return infix(left, "||", right), nil
 		}
-		return fmt.Sprintf("(%s | %s)", left, right), nil
+		return infix(left, "|", right), nil
 	case ir.BinaryLogicalAnd:
-		return fmt.Sprintf("(%s && %s)", left, right), nil
+		return infix(left, "&&", right), nil
 	case ir.BinaryLogicalOr:
-		return fmt.Sprintf("(%s || %s)", left, right), nil
+		return infix(left, "||", right), nil
 	case ir.BinaryShiftLeft:
-		return fmt.Sprintf("(%s << %s)", left, right), nil
+		return infix(left, "<<", right), nil
 	case ir.BinaryShiftRight:
-		return fmt.Sprintf("(%s >> %s)", left, right), nil
+		return infix(left, ">>", right), nil
 	default:
 		return "", unsupported.Errorf("unsupported binary operator: %v", b.Op)
 	}
@@ -1614,7 +1626,7 @@ func (w *Writer) writeImageLoadRestrict(l ir.ExprImageLoad, handle ir.Expression
 		thirdArg = fmt.Sprintf("clamp(%s, 0, textureSamples(%s) - 1)", sampleExpr, image)
 	} else if l.Level != nil {
 		// Mipmapped: use pre-emitted clamped lod variable
-		thirdArg = fmt.Sprintf("_e%d_clamped_lod", handle)
+		thirdArg = exprTempName(handle) + "_clamped_lod"
 	}
 
 	// Build clamped coordinate

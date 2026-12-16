@@ -4,7 +4,7 @@
 package codegen
 
 import (
-	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/gogpu/naga/ir"
@@ -111,22 +111,25 @@ func vectorToGLSL(t ir.VectorType) string {
 		size = 4 // Clamp to valid range
 	}
 
+	// size is 2, 3 or 4: one digit, so no fmt (this runs for every vector
+	// type name written).
+	digit := string(rune('0' + size))
 	switch t.Scalar.Kind {
 	case ir.ScalarBool:
-		return fmt.Sprintf("bvec%d", size)
+		return "bvec" + digit
 	case ir.ScalarSint:
-		return fmt.Sprintf("ivec%d", size)
+		return "ivec" + digit
 	case ir.ScalarUint:
-		return fmt.Sprintf("uvec%d", size)
+		return "uvec" + digit
 	case ir.ScalarFloat:
 		switch t.Scalar.Width {
 		case 8:
-			return fmt.Sprintf("dvec%d", size)
+			return "dvec" + digit
 		default:
-			return fmt.Sprintf("vec%d", size)
+			return "vec" + digit
 		}
 	default:
-		return fmt.Sprintf("vec%d", size)
+		return "vec" + digit
 	}
 }
 
@@ -143,17 +146,12 @@ func matrixToGLSL(t ir.MatrixType) string {
 	}
 
 	// Rust naga always writes the full matCxR form, never the shorthand matN.
-	switch t.Scalar.Kind {
-	case ir.ScalarFloat:
-		switch t.Scalar.Width {
-		case 8:
-			return fmt.Sprintf("dmat%dx%d", cols, rows)
-		default:
-			return fmt.Sprintf("mat%dx%d", cols, rows)
-		}
-	default:
-		return fmt.Sprintf("mat%dx%d", cols, rows)
+	// cols and rows are 2, 3 or 4: one digit each, so no fmt.
+	prefix := "mat"
+	if t.Scalar.Kind == ir.ScalarFloat && t.Scalar.Width == 8 {
+		prefix = "dmat"
 	}
+	return prefix + string(rune('0'+cols)) + "x" + string(rune('0'+rows))
 }
 
 // arrayToGLSL returns the GLSL name for an array type.
@@ -165,7 +163,7 @@ func (w *Writer) arrayToGLSL(t ir.ArrayType) string {
 	current := t
 	for {
 		if current.Size.Constant != nil {
-			dims = append(dims, fmt.Sprintf("[%d]", *current.Size.Constant))
+			dims = append(dims, "["+strconv.FormatUint(uint64(*current.Size.Constant), 10)+"]")
 		} else {
 			dims = append(dims, "[]")
 		}
@@ -225,41 +223,41 @@ func (w *Writer) imageToGLSL(t ir.ImageType) string {
 	switch t.Dim {
 	case ir.Dim1D:
 		if t.Arrayed {
-			return fmt.Sprintf("%s1DArray", prefix)
+			return prefix + "1DArray"
 		}
-		return fmt.Sprintf("%s1D", prefix)
+		return prefix + "1D"
 	case ir.Dim2D:
 		if t.Multisampled {
 			if t.Arrayed {
-				return fmt.Sprintf("%s2DMSArray", prefix)
+				return prefix + "2DMSArray"
 			}
-			return fmt.Sprintf("%s2DMS", prefix)
+			return prefix + "2DMS"
 		}
 		if t.Arrayed {
 			if t.Class == ir.ImageClassDepth {
 				return "sampler2DArrayShadow"
 			}
-			return fmt.Sprintf("%s2DArray", prefix)
+			return prefix + "2DArray"
 		}
 		if t.Class == ir.ImageClassDepth {
 			return "sampler2DShadow"
 		}
-		return fmt.Sprintf("%s2D", prefix)
+		return prefix + "2D"
 	case ir.Dim3D:
-		return fmt.Sprintf("%s3D", prefix)
+		return prefix + "3D"
 	case ir.DimCube:
 		if t.Arrayed {
 			if t.Class == ir.ImageClassDepth {
 				return "samplerCubeArrayShadow"
 			}
-			return fmt.Sprintf("%sCubeArray", prefix)
+			return prefix + "CubeArray"
 		}
 		if t.Class == ir.ImageClassDepth {
 			return "samplerCubeShadow"
 		}
-		return fmt.Sprintf("%sCube", prefix)
+		return prefix + "Cube"
 	default:
-		return fmt.Sprintf("%s2D", prefix)
+		return prefix + "2D"
 	}
 }
 
