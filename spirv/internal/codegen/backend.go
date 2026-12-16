@@ -57,6 +57,12 @@ type Backend struct {
 	globalExprFn *ir.Function
 	globalTypes  *typifier.Typifier
 
+	// exprIDBuf and exprIDSetBuf back the expression ID table of the
+	// function being emitted (ExpressionEmitter.exprIDs and exprIDSet);
+	// kept from function to function and across compiles.
+	exprIDBuf    []uint32
+	exprIDSetBuf []bool
+
 	// epIndex is the entry point Options.EntryPoint selects, or
 	// entrypoint.All; filter, set with one selected, leaves out the globals
 	// and functions that entry point can't use (Rust naga's ep_index).
@@ -3365,6 +3371,21 @@ func (b *Backend) emitFunctions() error {
 	return nil
 }
 
+// exprIDScratch returns the expression ID table for a function of n
+// expressions, all unset, reusing the Backend's buffers: functions are
+// emitted one at a time, so one table serves them all.
+func (b *Backend) exprIDScratch(n int) ([]uint32, []bool) {
+	if cap(b.exprIDBuf) < n {
+		b.exprIDBuf = make([]uint32, n)
+		b.exprIDSetBuf = make([]bool, n)
+	} else {
+		b.exprIDBuf = b.exprIDBuf[:n]
+		b.exprIDSetBuf = b.exprIDSetBuf[:n]
+		clear(b.exprIDSetBuf)
+	}
+	return b.exprIDBuf, b.exprIDSetBuf
+}
+
 // emitRegularFunction emits a regular (non-entry-point) function.
 func (b *Backend) emitRegularFunction(handle ir.FunctionHandle, fn *ir.Function) error {
 	return b.emitFunctionImpl(fn, false, handle, -1)
@@ -3530,7 +3551,6 @@ func (b *Backend) emitFunctionImpl(fn *ir.Function, isEntryPoint bool, handle ir
 	emitter := &ExpressionEmitter{
 		backend:               b,
 		function:              fn,
-		exprIDs:               make(map[ir.ExpressionHandle]uint32, len(fn.Expressions)),
 		paramIDs:              paramIDs,
 		isEntryPoint:          isEntryPoint,
 		epIdx:                 epIdx,
@@ -3545,6 +3565,7 @@ func (b *Backend) emitFunctionImpl(fn *ir.Function, isEntryPoint bool, handle ir
 		rayQueryTrackers:      make(map[ir.ExpressionHandle]rayQueryTrackerIDs),
 	}
 	emitter.localVarIDs = localVarIDs
+	emitter.exprIDs, emitter.exprIDSet = b.exprIDScratch(len(fn.Expressions))
 
 	// Associate ray query tracker variables with expression handles.
 	// When an expression is ExprLocalVariable referencing a ray_query local var,
@@ -3891,9 +3912,15 @@ func (b *Backend) emitFunctionImpl(fn *ir.Function, isEntryPoint bool, handle ir
 
 // ExpressionEmitter handles expression emission within a function context.
 type ExpressionEmitter struct {
-	backend     *Backend
-	function    *ir.Function // Renamed from fn for consistency
-	exprIDs     map[ir.ExpressionHandle]uint32
+	backend  *Backend
+	function *ir.Function // Renamed from fn for consistency
+
+	// exprIDs holds, by expression handle, the SPIR-V ID each emitted
+	// expression got; exprIDSet says which entries are set (an ID may be
+	// cached as 0). Both are the Backend's scratch, reused per function.
+	exprIDs   []uint32
+	exprIDSet []bool
+
 	paramIDs    []uint32 // Function parameter IDs (or loaded input values for entry points)
 	localVarIDs []uint32 // Local variable IDs
 
@@ -4189,10 +4216,30 @@ func (e *ExpressionEmitter) newIB() *InstructionBuilder {
 	return e.backend.newIB()
 }
 
+// exprID returns the cached SPIR-V ID of the expression, if it has one.
+func (e *ExpressionEmitter) exprID(h ir.ExpressionHandle) (uint32, bool) {
+	if int(h) < len(e.exprIDSet) && e.exprIDSet[h] {
+		return e.exprIDs[h], true
+	}
+	return 0, false
+}
+
+// setExprID caches the SPIR-V ID of the expression.
+func (e *ExpressionEmitter) setExprID(h ir.ExpressionHandle, id uint32) {
+	if int(h) >= len(e.exprIDs) {
+		// Not reached for a valid function: handles index its expressions.
+		n := int(h) + 1
+		e.exprIDs = append(e.exprIDs, make([]uint32, n-len(e.exprIDs))...)
+		e.exprIDSet = append(e.exprIDSet, make([]bool, n-len(e.exprIDSet))...)
+	}
+	e.exprIDs[h] = id
+	e.exprIDSet[h] = true
+}
+
 // emitExpression emits an expression and returns its SPIR-V ID.
 func (e *ExpressionEmitter) emitExpression(handle ir.ExpressionHandle) (uint32, error) {
 	// Check cache
-	if id, ok := e.exprIDs[handle]; ok {
+	if id, ok := e.exprID(handle); ok {
 		return id, nil
 	}
 
@@ -4269,7 +4316,7 @@ func (e *ExpressionEmitter) emitExpression(handle ir.ExpressionHandle) (uint32, 
 		id, err = e.emitRayQueryGetIntersection(kind)
 	case ir.ExprWorkGroupUniformLoadResult:
 		// Result was pre-cached by emitWorkGroupUniformLoad
-		if cached, ok := e.exprIDs[handle]; ok && cached != 0 {
+		if cached, ok := e.exprID(handle); ok && cached != 0 {
 			return cached, nil
 		}
 		return 0, fmt.Errorf("WorkGroupUniformLoadResult not yet cached for handle %d", handle)
@@ -4285,7 +4332,7 @@ func (e *ExpressionEmitter) emitExpression(handle ir.ExpressionHandle) (uint32, 
 	}
 
 	// Cache the result
-	e.exprIDs[handle] = id
+	e.setExprID(handle, id)
 	return id, nil
 }
 
@@ -4366,7 +4413,7 @@ func (e *ExpressionEmitter) emitConstExpression(handle ir.ExpressionHandle) (uin
 	if err != nil {
 		return 0, err
 	}
-	e.exprIDs[handle] = id
+	e.setExprID(handle, id)
 	return id, nil
 }
 
@@ -4589,7 +4636,7 @@ func (e *ExpressionEmitter) emitFunctionArgValue(kind ir.ExprFunctionArgument) (
 
 // emitAtomicResultRef returns the SPIR-V ID for an atomic result (set by emitAtomic).
 func (e *ExpressionEmitter) emitAtomicResultRef(handle ir.ExpressionHandle) (uint32, error) {
-	if existingID, ok := e.exprIDs[handle]; ok {
+	if existingID, ok := e.exprID(handle); ok {
 		return existingID, nil
 	}
 	return 0, fmt.Errorf("atomic result expression not found - emitAtomic should have set it")
@@ -4598,7 +4645,7 @@ func (e *ExpressionEmitter) emitAtomicResultRef(handle ir.ExpressionHandle) (uin
 // emitRayQueryResultRef returns the SPIR-V ID for a ray query result expression.
 // The ID is set when the corresponding RayQuery statement is emitted.
 func (e *ExpressionEmitter) emitRayQueryResultRef(handle ir.ExpressionHandle) (uint32, error) {
-	if existingID, ok := e.exprIDs[handle]; ok {
+	if existingID, ok := e.exprID(handle); ok {
 		return existingID, nil
 	}
 	return 0, fmt.Errorf("ray query result expression not found - ray query statement should have set it")
@@ -5474,7 +5521,7 @@ func (e *ExpressionEmitter) spillToInternalVariable(base ir.ExpressionHandle) er
 	}
 
 	// Always store the current value (even if variable existed), matching Rust.
-	baseID := e.exprIDs[base]
+	baseID, _ := e.exprID(base)
 	if baseID == 0 {
 		// Expression hasn't been emitted yet -- emit it now.
 		var err error
@@ -9751,7 +9798,7 @@ func (e *ExpressionEmitter) emitWorkGroupUniformLoad(stmt ir.StmtWorkGroupUnifor
 	}
 
 	// Cache the result
-	e.exprIDs[stmt.Result] = loadID
+	e.setExprID(stmt.Result, loadID)
 
 	// Emit workgroup barrier after load
 	_ = e.emitBarrier(ir.BarrierWorkGroup, true)
@@ -10004,7 +10051,7 @@ func (e *ExpressionEmitter) emitAtomic(stmt ir.StmtAtomic) error {
 	}
 
 	if stmt.Result != nil && resultID != 0 {
-		e.exprIDs[*stmt.Result] = resultID
+		e.setExprID(*stmt.Result, resultID)
 		if err := e.processDeferredStores(*stmt.Result, resultID); err != nil {
 			return err
 		}
@@ -10553,7 +10600,7 @@ func (e *ExpressionEmitter) processDeferredStores(resultHandle ir.ExpressionHand
 func (e *ExpressionEmitter) emitCallResultRef(handle ir.ExpressionHandle) (uint32, error) {
 	if id, ok := e.callResultIDs[handle]; ok {
 		// Cache in exprIDs so subsequent references use the fast path.
-		e.exprIDs[handle] = id
+		e.setExprID(handle, id)
 		return id, nil
 	}
 	return 0, fmt.Errorf("call result for expression %d not found (was StmtCall emitted?)", handle)
@@ -10699,7 +10746,7 @@ func (e *ExpressionEmitter) emitArrayLength(expr ir.ExprArrayLength) (uint32, er
 // emitSubgroupResultRef returns the SPIR-V ID for a subgroup result expression.
 // The ID is set by the corresponding subgroup statement emit function.
 func (e *ExpressionEmitter) emitSubgroupResultRef(handle ir.ExpressionHandle) (uint32, error) {
-	if existingID, ok := e.exprIDs[handle]; ok {
+	if existingID, ok := e.exprID(handle); ok {
 		return existingID, nil
 	}
 	return 0, fmt.Errorf("subgroup result expression %d not yet computed", handle)
@@ -10730,7 +10777,7 @@ func (e *ExpressionEmitter) emitSubgroupElect(stmt ir.StmtSubgroupElect) error {
 	ib.AddWord(scopeID)
 	e.backend.builder.funcAppend(ib.Build(spvenums.OpGroupNonUniformElect))
 
-	e.exprIDs[stmt.Result] = resultID
+	e.setExprID(stmt.Result, resultID)
 	return nil
 }
 
@@ -10797,7 +10844,7 @@ func (e *ExpressionEmitter) emitSubgroupBallotBit(stmt ir.StmtSubgroupBallotBit)
 	}
 	e.backend.builder.funcAppend(ib.Build(opcode))
 
-	e.exprIDs[stmt.Result] = resultID
+	e.setExprID(stmt.Result, resultID)
 	return nil
 }
 
@@ -10840,7 +10887,7 @@ func (e *ExpressionEmitter) emitSubgroupBallot(stmt ir.StmtSubgroupBallot) error
 	ib.AddWord(predicateID)
 	e.backend.builder.funcAppend(ib.Build(spvenums.OpGroupNonUniformBallot))
 
-	e.exprIDs[stmt.Result] = resultID
+	e.setExprID(stmt.Result, resultID)
 	return nil
 }
 
@@ -10977,7 +11024,7 @@ func (e *ExpressionEmitter) emitSubgroupCollectiveOperation(stmt ir.StmtSubgroup
 	}
 
 	e.backend.builder.funcAppend(ib.Build(opcode))
-	e.exprIDs[stmt.Result] = resultID
+	e.setExprID(stmt.Result, resultID)
 	return nil
 }
 
@@ -11076,7 +11123,7 @@ func (e *ExpressionEmitter) emitSubgroupGather(stmt ir.StmtSubgroupGather) error
 		e.backend.builder.funcAppend(ib.Build(spvenums.OpGroupNonUniformQuadSwap))
 	}
 
-	e.exprIDs[stmt.Result] = resultID
+	e.setExprID(stmt.Result, resultID)
 	return nil
 }
 
@@ -11227,7 +11274,7 @@ func (e *ExpressionEmitter) emitRayQuery(stmt ir.StmtRayQuery) error {
 		ib.AddWord(queryID)
 		ib.AddWord(trackers.initializedTracker)
 		e.backend.builder.funcAppend(ib.Build(spvenums.OpFunctionCall))
-		e.exprIDs[fun.Result] = resultID
+		e.setExprID(fun.Result, resultID)
 
 	case ir.RayQueryTerminate:
 		// Terminate is a no-op in SPIR-V with init tracking

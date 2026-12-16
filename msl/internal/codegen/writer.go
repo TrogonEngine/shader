@@ -170,14 +170,20 @@ type Writer struct {
 	arrayWrappers map[ir.TypeHandle]string // Array types wrapped in structs
 
 	// Function context (set during function writing)
-	currentFunction    *ir.Function
-	typifiers          *typifier.Module   // the type of every expression of every function
-	types              *typifier.Typifier // typifiers of currentFunction
-	currentFuncHandle  ir.FunctionHandle  // For regular functions; for entry points, use epFuncHandle(currentEPIndex)
-	currentEPIndex     int                // Entry point index when writing an entry point; -1 for regular functions
-	localNames         map[uint32]string
-	namedExpressions   map[ir.ExpressionHandle]string
-	needBakeExpression map[ir.ExpressionHandle]struct{}
+	currentFunction   *ir.Function
+	typifiers         *typifier.Module   // the type of every expression of every function
+	types             *typifier.Typifier // typifiers of currentFunction
+	currentFuncHandle ir.FunctionHandle  // For regular functions; for entry points, use epFuncHandle(currentEPIndex)
+	currentEPIndex    int                // Entry point index when writing an entry point; -1 for regular functions
+	localNames        map[uint32]string
+	namedExpressions  map[ir.ExpressionHandle]string
+	// needBakeExpression marks, by expression handle, the expressions of
+	// currentFunction collectNeedBakeExpressions found need baking. Its
+	// backing array is reused from function to function.
+	needBakeExpression []bool
+	// exprRefsBuf is the scratch slice collectNeedBakeExpressions reuses for
+	// each expression's operands.
+	exprRefsBuf []ir.ExpressionHandle
 
 	// guardedIndices tracks expression handles used as indices in RZSW-policy accesses.
 	// These need to be baked into temporaries to avoid double-evaluation in the

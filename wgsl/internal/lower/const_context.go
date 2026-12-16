@@ -3,6 +3,7 @@ package lower
 import (
 	"errors"
 	"fmt"
+	"math"
 
 	"github.com/trogonengine/shader/internal/consteval"
 	"github.com/trogonengine/shader/ir"
@@ -355,6 +356,9 @@ func (l *Lowerer) moduleConstU32(e parser.Expr) (uint32, error) {
 // i32. Any suffix, hex spelling or named constant is accepted. An error the
 // lowering did not place gets the argument's span.
 func (l *Lowerer) attributeU32(e parser.Expr) (uint32, error) {
+	if v, ok := plainAttributeLiteral(e); ok {
+		return v, nil
+	}
 	v, err := l.moduleConstU32(e)
 	if err == nil {
 		return v, nil
@@ -364,6 +368,45 @@ func (l *Lowerer) attributeU32(e parser.Expr) (uint32, error) {
 		return 0, err
 	}
 	return 0, parser.NewSourceError(err.Error(), e.Pos(), l.source)
+}
+
+// plainAttributeLiteral is the value of the usual attribute argument, a
+// decimal integer literal with no suffix or a `u` or `i` suffix whose value
+// fits its type: `@binding(1)`, `@location(0u)`. Lowered as a
+// const-expression it evaluates to the same number, so attributeU32 returns
+// it without entering the module const context, whose literal compaction
+// would only remove. Anything else (another spelling, a value out of range,
+// a value that concretizes to u32, any other expression) is false and takes
+// the full path, which reports the errors.
+func plainAttributeLiteral(e parser.Expr) (uint32, bool) {
+	lit, ok := e.(*parser.Literal)
+	if !ok || lit.Kind != parser.TokenIntLiteral {
+		return 0, false
+	}
+	text := lit.Value
+	limit := uint64(math.MaxInt32)
+	if n := len(text); n > 0 && (text[n-1] == 'u' || text[n-1] == 'i') {
+		if text[n-1] == 'u' {
+			limit = math.MaxUint32
+		}
+		text = text[:n-1]
+	}
+	// Ten digits hold every u32; a leading zero is not a plain decimal.
+	if len(text) == 0 || len(text) > 10 || (text[0] == '0' && len(text) > 1) {
+		return 0, false
+	}
+	var v uint64
+	for i := 0; i < len(text); i++ {
+		c := text[i]
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+		v = v*10 + uint64(c-'0')
+	}
+	if v > limit {
+		return 0, false
+	}
+	return uint32(v), true
 }
 
 // errExpectedNonNegative is Rust's Error::ExpectedNonNegative: a const_u32

@@ -5,6 +5,7 @@ package codegen
 
 import (
 	"fmt"
+	"strconv"
 
 	"github.com/trogonengine/shader/backend"
 	"github.com/trogonengine/shader/internal/unsupported"
@@ -186,6 +187,22 @@ func (w *Writer) shouldBakeExpression(handle ir.ExpressionHandle) bool {
 	return false
 }
 
+// exprTempName is the name of a baked expression with no name of its own,
+// "_e" and its handle (Rust naga's BAKE_PREFIX).
+func exprTempName(h ir.ExpressionHandle) string {
+	return "_e" + strconv.FormatUint(uint64(h), 10)
+}
+
+// writeLineStrs writes the indentation, parts and a newline: WriteLine
+// without fmt, for the statements written for every expression.
+func (w *Writer) writeLineStrs(parts ...string) {
+	w.WriteIndent()
+	for _, p := range parts {
+		w.Out.WriteString(p)
+	}
+	w.Out.WriteByte('\n')
+}
+
 // maybeEmitExpression decides whether to bake an expression into a temporary
 // or leave it for inlining. Matches Rust naga's Emit statement handling.
 func (w *Writer) maybeEmitExpression(handle ir.ExpressionHandle) error {
@@ -245,11 +262,11 @@ func (w *Writer) maybeEmitExpression(handle ir.ExpressionHandle) error {
 	}
 
 	// Determine name: use IR named expression or auto-generated _eN
-	tempName := fmt.Sprintf("_e%d", handle)
-	if w.currentFunction.NamedExpressions != nil {
-		if irName, ok := w.currentFunction.NamedExpressions[handle]; ok {
-			tempName = w.namer.call(irName)
-		}
+	var tempName string
+	if irName, ok := w.currentFunction.NamedExpressions[handle]; ok {
+		tempName = w.namer.call(irName)
+	} else {
+		tempName = exprTempName(handle)
 	}
 
 	// Write the expression BEFORE registering the name, so that
@@ -259,7 +276,7 @@ func (w *Writer) maybeEmitExpression(handle ir.ExpressionHandle) error {
 	if err != nil {
 		return err
 	}
-	w.WriteLine("%s %s%s = %s;", baseType, tempName, arraySuffix, exprStr)
+	w.writeLineStrs(baseType, " ", tempName, arraySuffix, " = ", exprStr, ";")
 
 	// Cache the name for subsequent references
 	w.namedExpressions[handle] = tempName
@@ -329,7 +346,7 @@ func (w *Writer) writeIf(ifStmt ir.StmtIf) error {
 		return err
 	}
 
-	w.WriteLine("if (%s) {", condition)
+	w.writeLineStrs("if (", condition, ") {")
 	w.PushIndent()
 	if err := w.writeBlock(ifStmt.Accept); err != nil {
 		return err
@@ -507,7 +524,7 @@ func (w *Writer) writeLoop(loop ir.StmtLoop) error {
 			if err != nil {
 				return err
 			}
-			w.WriteLine("if (%s) {", condition)
+			w.writeLineStrs("if (", condition, ") {")
 			w.PushIndent()
 			w.WriteLine("break;")
 			w.PopIndent()
@@ -557,7 +574,7 @@ func (w *Writer) writeReturn(ret ir.StmtReturn) error {
 	if err != nil {
 		return err
 	}
-	w.WriteLine("return %s;", value)
+	w.writeLineStrs("return ", value, ";")
 	return nil
 }
 
@@ -588,7 +605,7 @@ func (w *Writer) writeDirectReturn(ret ir.StmtReturn) error {
 		w.WriteLine("%s = %s;", varName, value)
 		w.WriteLine("return;")
 	default:
-		w.WriteLine("return %s;", value)
+		w.writeLineStrs("return ", value, ";")
 	}
 	return nil
 }
@@ -650,7 +667,7 @@ func (w *Writer) writeStructReturn(ret ir.StmtReturn, info *epStructInfo) error 
 		}
 	}
 
-	w.WriteLine("return %s;", value)
+	w.writeLineStrs("return ", value, ";")
 	return nil
 }
 
@@ -713,11 +730,11 @@ func (w *Writer) writeStore(store ir.StmtStore) error {
 	// with the other invocations' atomics, so atomicStore is an exchange whose
 	// result is dropped (Rust naga, gfx-rs/wgpu f0201c9c).
 	if _, ok := w.atomicPointee(store.Pointer); ok {
-		w.WriteLine("atomicExchange(%s, %s);", pointer, value)
+		w.writeLineStrs("atomicExchange(", pointer, ", ", value, ");")
 		return nil
 	}
 	// In GLSL, no explicit dereference needed for most cases
-	w.WriteLine("%s = %s;", pointer, value)
+	w.writeLineStrs(pointer, " = ", value, ";")
 	return nil
 }
 
@@ -886,7 +903,7 @@ func (w *Writer) writeAtomic(atomic ir.StmtAtomic) error {
 
 	// If there's a result, assign it
 	if atomic.Result != nil {
-		tempName := fmt.Sprintf("_e%d", *atomic.Result)
+		tempName := exprTempName(*atomic.Result)
 		w.namedExpressions[*atomic.Result] = tempName
 		// Determine the type
 		typeName := "uint"
@@ -920,7 +937,7 @@ func (w *Writer) writeAtomicCompareExchange(atomic ir.StmtAtomic, exchange ir.At
 	}
 
 	if atomic.Result != nil {
-		tempName := fmt.Sprintf("_e%d", *atomic.Result)
+		tempName := exprTempName(*atomic.Result)
 		w.namedExpressions[*atomic.Result] = tempName
 
 		// Determine the result struct type
@@ -969,11 +986,11 @@ func (w *Writer) writeCall(call ir.StmtCall) error {
 	}
 
 	// Build call expression
-	callExpr := fmt.Sprintf("%s(%s)", funcName, joinStrings(argStrs, ", "))
+	callExpr := funcName + "(" + joinStrings(argStrs, ", ") + ")"
 
 	// Assign result if needed
 	if call.Result != nil {
-		tempName := fmt.Sprintf("_e%d", *call.Result)
+		tempName := exprTempName(*call.Result)
 		w.namedExpressions[*call.Result] = tempName
 		// Determine the type — use C-style array syntax
 		baseType := "/* type */"
@@ -985,9 +1002,9 @@ func (w *Writer) writeCall(call ir.StmtCall) error {
 				arraySuffix = w.getArraySuffix(*resolution.Handle)
 			}
 		}
-		w.WriteLine("%s %s%s = %s;", baseType, tempName, arraySuffix, callExpr)
+		w.writeLineStrs(baseType, " ", tempName, arraySuffix, " = ", callExpr, ";")
 	} else {
-		w.WriteLine("%s;", callExpr)
+		w.writeLineStrs(callExpr, ";")
 	}
 	return nil
 }
@@ -1002,7 +1019,7 @@ func (w *Writer) writeSubgroupElect(s ir.StmtSubgroupElect) error {
 			typeName = w.getTypeName(*res.Handle)
 		}
 	}
-	tempName := fmt.Sprintf("_e%d", s.Result)
+	tempName := exprTempName(s.Result)
 	w.namedExpressions[s.Result] = tempName
 	w.WriteLine("%s %s = subgroupElect();", typeName, tempName)
 	return nil
@@ -1016,7 +1033,7 @@ func (w *Writer) writeSubgroupBallot(s ir.StmtSubgroupBallot) error {
 			typeName = w.getTypeName(*res.Handle)
 		}
 	}
-	tempName := fmt.Sprintf("_e%d", s.Result)
+	tempName := exprTempName(s.Result)
 	w.namedExpressions[s.Result] = tempName
 
 	predicate := "true"
@@ -1045,7 +1062,7 @@ func (w *Writer) writeSubgroupBallotBit(s ir.StmtSubgroupBallotBit) error {
 			typeName = w.getTypeName(*res.Handle)
 		}
 	}
-	tempName := fmt.Sprintf("_e%d", s.Result)
+	tempName := exprTempName(s.Result)
 	w.namedExpressions[s.Result] = tempName
 
 	mask, err := w.writeExpression(s.Mask)
@@ -1093,7 +1110,7 @@ func (w *Writer) writeSubgroupCollective(s ir.StmtSubgroupCollectiveOperation) e
 			typeName = w.getTypeName(*res.Handle)
 		}
 	}
-	tempName := fmt.Sprintf("_e%d", s.Result)
+	tempName := exprTempName(s.Result)
 	w.namedExpressions[s.Result] = tempName
 
 	arg, err := w.writeExpression(s.Argument)
@@ -1189,7 +1206,7 @@ func (w *Writer) writeSubgroupGather(s ir.StmtSubgroupGather) error {
 			typeName = w.getTypeName(*res.Handle)
 		}
 	}
-	tempName := fmt.Sprintf("_e%d", s.Result)
+	tempName := exprTempName(s.Result)
 	w.namedExpressions[s.Result] = tempName
 
 	arg, err := w.writeExpression(s.Argument)
@@ -1259,7 +1276,7 @@ func (w *Writer) writeWorkGroupUniformLoad(load ir.StmtWorkGroupUniformLoad) err
 	w.WriteLine("barrier();")
 
 	// Create result variable with proper type
-	tempName := fmt.Sprintf("_e%d", load.Result)
+	tempName := exprTempName(load.Result)
 	w.namedExpressions[load.Result] = tempName
 
 	pointer, err := w.writeExpression(load.Pointer)
