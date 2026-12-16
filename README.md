@@ -2,7 +2,7 @@
 
 A shader compiler in Go. It turns WGSL into SPIR-V, MSL, HLSL, GLSL and experimental DXIL. It also reads SPIR-V, and GLSL in preview.
 
-[Guide](https://trogonengine.github.io/guide/#shader) · [All modules](https://trogonengine.github.io/#modules) · Fork of [gogpu/naga](https://github.com/gogpu/naga)
+[Documentation](https://trogonengine.github.io/docs/shader/) · [All modules](https://trogonengine.github.io/docs/#modules) · Fork of [gogpu/naga](https://github.com/gogpu/naga)
 
 ## Install
 
