@@ -6,11 +6,13 @@ A shader compiler in Go. It turns WGSL into SPIR-V, MSL, HLSL, GLSL and experime
 
 ## Install
 
+**Requirements:** Go 1.25 or newer
+
 ```sh
 go get github.com/trogonengine/shader@main
 ```
 
-The package name is `naga`. Needs Go 1.25 or later. Use `@main`: the older tags come from upstream and carry its module path.
+The package name is `naga`. Use `@main`: the older tags come from upstream and carry its module path.
 
 ## Use in Go
 
