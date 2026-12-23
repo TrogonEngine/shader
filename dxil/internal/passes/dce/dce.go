@@ -116,12 +116,17 @@ func liveness(mod *ir.Module, fn *ir.Function) ([]bool, map[uint32]bool) {
 	// (controlDeps). A condition loads locals and calls pure
 	// functions like any other live value, and a store it makes live can
 	// make another construct live, so it takes part in the same fixed point.
+	//
+	// The memo of block answers holds for one walk only; its storage is kept
+	// for the next one.
+	holds := make(map[blockKey]bool)
 	for {
 		before := countLive(live)
 		markLiveLocalStoreValues(fn, live, deadLocals)
 		propagateCallResultLiveness(fn.Body, live, mark)
 		deadLocals = findDeadLocals(fn, live)
-		cd := controlDeps{mod: mod, fn: fn, live: live, deadLocals: deadLocals, mark: mark}
+		clear(holds)
+		cd := controlDeps{mod: mod, fn: fn, live: live, deadLocals: deadLocals, mark: mark, holds: holds}
 		cd.block(fn.Body, false, false)
 		if countLive(live) == before {
 			break

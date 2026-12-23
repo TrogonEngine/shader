@@ -523,6 +523,10 @@ type EmitOptions struct {
 	// DXIL pipeline; the emitter grows them over the expressions it
 	// appends. nil: the emitter types the functions itself.
 	Types *typifier.Module
+
+	// ViewID keeps the signature dependencies the emitter computes, for the
+	// container's PSV0 part. nil: they are not kept.
+	ViewID *viewid.Memo
 }
 
 // InputUsageKey identifies a signature element by its argument and member.
@@ -3148,7 +3152,7 @@ func (e *Emitter) emitGraphicsViewIDState(ep *ir.EntryPoint) {
 	// Run the dataflow analyzer when we have outputs.
 	var deps *viewid.Deps
 	if len(outElems) > 0 {
-		deps = viewid.Analyze(e.ir, ep, e.typifierOf(&ep.Function), inElems, outElems)
+		deps = e.opts.ViewID.Analyze(e.ir, ep, e.typifierOf(&ep.Function), inElems, outElems)
 	}
 	// Map pre-computed IR usage masks to per-input-element masks.
 	e.inputUsedMasks = e.computeInputElementUsedMasks(ep, inElems)

@@ -8,7 +8,7 @@ import (
 // taintOf returns the per-component taint for an expression, computing
 // and memoizing if not already known.
 func (s *analysisState) taintOf(h ir.ExpressionHandle) componentTaint {
-	if t, ok := s.exprTaint[h]; ok {
+	if t := s.exprTaint[h]; t != nil {
 		return t
 	}
 	t := s.computeTaint(h)

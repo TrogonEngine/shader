@@ -1,7 +1,7 @@
 package front
 
 import (
-	"sort"
+	"slices"
 
 	"github.com/trogonengine/shader/ir"
 	"github.com/trogonengine/shader/spirv/internal/spvenums"
@@ -215,12 +215,10 @@ func (p *parser) makeExpressionStorage(fs *functionState) error {
 	if p.storageExpressions > maxStorageExpressions {
 		return errTooManyStorageExpressions(p.storageExpressions)
 	}
-	variableIDs := make([]uint32, 0, len(p.lookupVariable))
-	for id := range p.lookupVariable {
-		variableIDs = append(variableIDs, id)
-	}
-	sort.Slice(variableIDs, func(i, j int) bool { return variableIDs[i] < variableIDs[j] })
-	for _, id := range variableIDs {
+	p.variableIDs = sortedIDs(p.variableIDs, p.lookupVariable)
+	p.constantIDs = sortedIDs(p.constantIDs, p.lookupConstant)
+	fs.fn.Expressions = slices.Grow(fs.fn.Expressions, stored)
+	for _, id := range p.variableIDs {
 		variable := p.lookupVariable[id]
 		handle := appendExpression(fs.fn, ir.ExprGlobalVariable{Variable: variable.handle})
 		p.lookupExpression.set(id, lookupExpression{handle: handle, typeID: variable.typeID})
@@ -235,17 +233,27 @@ func (p *parser) makeExpressionStorage(fs *functionState) error {
 		}
 	}
 
-	constantIDs := make([]uint32, 0, len(p.lookupConstant))
-	for id := range p.lookupConstant {
-		constantIDs = append(constantIDs, id)
-	}
-	sort.Slice(constantIDs, func(i, j int) bool { return constantIDs[i] < constantIDs[j] })
-	for _, id := range constantIDs {
+	for _, id := range p.constantIDs {
 		constant := p.lookupConstant[id]
 		handle := appendExpression(fs.fn, constant.kind.expressionKind())
 		p.lookupExpression.set(id, lookupExpression{handle: handle, typeID: constant.typeID})
 	}
 	return nil
+}
+
+// sortedIDs returns the ids of table in ascending order. ids is the result of
+// the call before: entries are only ever added to a table, so while the count
+// is the same it still holds, and the functions of a module share one sort.
+func sortedIDs[V any](ids []uint32, table map[uint32]V) []uint32 {
+	if len(ids) == len(table) {
+		return ids
+	}
+	ids = ids[:0]
+	for id := range table {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	return ids
 }
 
 // appendPhiStores emits the stores that complete every phi: each predecessor
