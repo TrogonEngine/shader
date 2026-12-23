@@ -1,6 +1,8 @@
 package front
 
 import (
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 
@@ -466,7 +468,9 @@ func (p *parser) upgradeAtomicType(ty ir.TypeHandle, upgraded map[ir.TypeHandle]
 			return ty, nil
 		}
 		members := append([]ir.StructMember(nil), t.Members...)
-		for index := range fields {
+		// In member order: each upgrade can add a type, and the order of the
+		// types shows in what the backends write.
+		for _, index := range slices.Sorted(maps.Keys(fields)) {
 			if int(index) >= len(members) {
 				return 0, errInvalidAccessIndex(index)
 			}
