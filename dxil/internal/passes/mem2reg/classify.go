@@ -125,25 +125,33 @@ func classifyLocals(mod *ir.Module, fn *ir.Function) []localUseInfo {
 // coverage because they represent address-taken or aliased uses that
 // prevent promotion entirely.
 func classifyExpressions(fn *ir.Function, uses []localUseInfo, emitted map[ir.ExpressionHandle]bool) {
-	for h, expr := range fn.Expressions {
-		hh := ir.ExpressionHandle(h)
-		load, isLoad := expr.Kind.(ir.ExprLoad)
-		irutil.ExprHandles(expr.Kind, func(operand ir.ExpressionHandle) {
-			v, isLocal := localVarOf(fn, operand)
-			if !isLocal {
-				return
+	// One visitor for the whole arena: a closure made per expression was
+	// the largest single allocation of a DXIL compile.
+	var (
+		h      ir.ExpressionHandle
+		load   ir.ExprLoad
+		isLoad bool
+	)
+	visit := func(operand ir.ExpressionHandle) {
+		v, isLocal := localVarOf(fn, operand)
+		if !isLocal {
+			return
+		}
+		if isLoad && operand == load.Pointer {
+			// Only count loads that are inside an Emit range.
+			if emitted[h] {
+				uses[v].loadHandles = append(uses[v].loadHandles, h)
 			}
-			if isLoad && operand == load.Pointer {
-				// Only count loads that are inside an Emit range.
-				if emitted[hh] {
-					uses[v].loadHandles = append(uses[v].loadHandles, hh)
-				}
-				return
-			}
-			// Any other referencer (Access, AccessIndex, Compose,
-			// math op, ...) is a disqualifying use.
-			uses[v].promotable = false
-		})
+			return
+		}
+		// Any other referencer (Access, AccessIndex, Compose,
+		// math op, ...) is a disqualifying use.
+		uses[v].promotable = false
+	}
+	for i := range fn.Expressions {
+		h = ir.ExpressionHandle(i)
+		load, isLoad = fn.Expressions[i].Kind.(ir.ExprLoad)
+		irutil.ExprHandles(fn.Expressions[i].Kind, visit)
 	}
 }
 
@@ -153,22 +161,32 @@ func classifyExpressions(fn *ir.Function, uses []localUseInfo, emitted map[ir.Ex
 // pointer, an image's, a call argument, a returned or stored pointer, ...)
 // disqualifies the variable.
 func classifyStatements(fn *ir.Function, block ir.Block, uses []localUseInfo) {
-	for i := range block {
-		kind := block[i].Kind
-		store, isStore := kind.(ir.StmtStore)
-		irutil.StmtExprHandles(kind, func(operand ir.ExpressionHandle) {
-			v, isLocal := localVarOf(fn, operand)
-			if !isLocal {
-				return
-			}
-			if isStore && operand == store.Pointer {
-				uses[v].storeCount++
-				return
-			}
-			uses[v].promotable = false
-		})
-		irutil.NestedBlocks(kind, func(b ir.Block) { classifyStatements(fn, b, uses) })
+	// One visitor for the whole tree, as in classifyExpressions.
+	var (
+		store   ir.StmtStore
+		isStore bool
+	)
+	visit := func(operand ir.ExpressionHandle) {
+		v, isLocal := localVarOf(fn, operand)
+		if !isLocal {
+			return
+		}
+		if isStore && operand == store.Pointer {
+			uses[v].storeCount++
+			return
+		}
+		uses[v].promotable = false
 	}
+	var walk func(b ir.Block)
+	walk = func(b ir.Block) {
+		for i := range b {
+			kind := b[i].Kind
+			store, isStore = kind.(ir.StmtStore)
+			irutil.StmtExprHandles(kind, visit)
+			irutil.NestedBlocks(kind, walk)
+		}
+	}
+	walk(block)
 }
 
 // isPromotableLocal reports whether the local variable's declared type
@@ -198,7 +216,7 @@ func isPromotableLocal(mod *ir.Module, lv *ir.LocalVariable) bool {
 // range are dead template copies and should not participate in
 // Phase A promotion decisions.
 func collectEmittedHandles(fn *ir.Function) map[ir.ExpressionHandle]bool {
-	m := make(map[ir.ExpressionHandle]bool)
+	m := make(map[ir.ExpressionHandle]bool, len(fn.Expressions))
 	collectEmitsInBlock(fn.Body, m)
 	return m
 }

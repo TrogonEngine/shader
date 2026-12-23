@@ -171,7 +171,7 @@ func TestViewIDDependentOutputs(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			deps := analyzePSVViewID(m, ep, types, buildGraphicsPSVSigs(m, ep))
+			deps := analyzePSVViewID(m, ep, types, buildGraphicsPSVSigs(m, ep), nil)
 			if deps == nil {
 				t.Fatal("analyzePSVViewID returned nil")
 			}
@@ -207,7 +207,7 @@ fn main(@location(0) color: vec4<f32>) -> @location(0) vec4<f32> {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deps := analyzePSVViewID(m, ep, types, buildGraphicsPSVSigs(m, ep))
+	deps := analyzePSVViewID(m, ep, types, buildGraphicsPSVSigs(m, ep), nil)
 	if deps == nil {
 		t.Fatal("analyzePSVViewID returned nil")
 	}

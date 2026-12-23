@@ -113,6 +113,9 @@ type parser struct {
 	lookupFunctionType       map[uint32]lookupFunctionType
 	lookupConstant           map[uint32]lookupConstant
 	lookupVariable           map[uint32]lookupVariable
+	// constantIDs and variableIDs are the sorted ids of the two tables above
+	// (sortedIDs).
+	constantIDs, variableIDs []uint32
 	lookupFunction           map[uint32]lookupFunction
 	// lookupSampledImage holds the image and sampler an OpSampledImage coupled,
 	// by result id (Rust naga's lookup_sampled_image).

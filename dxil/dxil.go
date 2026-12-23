@@ -660,6 +660,7 @@ func compileContainer(irModule *ir.Module, opts Options) ([]byte, error) {
 		special:        special,
 		immediates:     opts.ImmediatesTarget,
 		epTypes:        types.Function(&ep.Function),
+		viewID:         em.viewID,
 	}, smMinor)
 }
 
@@ -674,6 +675,7 @@ type emittedEntry struct {
 	special        *BindTarget
 	dynamicOffsets []emit.DynamicOffsetsBuffer
 	types          *typifier.Module
+	viewID         *viewid.Memo
 }
 
 // emitEntryModule runs Compile's checks and passes on the entry point opts
@@ -770,6 +772,7 @@ func emitEntryModule(irModule *ir.Module, opts *Options) (*emittedEntry, error) 
 		ImmediatesTarget:        convertBindTarget(opts.ImmediatesTarget),
 		DynamicOffsets:          dynamicOffsets,
 		Types:                   types,
+		ViewID:                  new(viewid.Memo),
 	}
 	mod, bitcodeShaderFlags, err := emit.EmitWithFlags(irModule, emitOpts)
 	if err != nil {
@@ -784,6 +787,7 @@ func emitEntryModule(irModule *ir.Module, opts *Options) (*emittedEntry, error) 
 		special:        special,
 		dynamicOffsets: dynamicOffsets,
 		types:          types,
+		viewID:         emitOpts.ViewID,
 	}, nil
 }
 
@@ -1531,7 +1535,7 @@ func buildPSV(irMod *ir.Module, ep *ir.EntryPoint, isFragment bool, inputCount, 
 		// component dependency table. Must agree byte-for-byte with the
 		// bitcode `dx.viewIdState` regenerated content or dxil.dll's
 		// content-verifier reports 'ViewIDState mismatch'.
-		return attachViewIDTables(info, sigs, irMod, ep, t.epTypes)
+		return attachViewIDTables(info, sigs, irMod, ep, t.epTypes, t.viewID)
 	}
 
 	// Fallback: no graphics signatures, use minimal string table with just
@@ -2199,6 +2203,7 @@ type psvTargets struct {
 	special        *BindTarget
 	immediates     *BindTarget
 	epTypes        *typifier.Typifier // the entry point's expression types
+	viewID         *viewid.Memo       // the dependencies the emitter computed; nil without
 }
 
 // buildPSVEx creates PSV info for an entry point, including mesh shader support.
@@ -3447,9 +3452,9 @@ func blockUsesRayQuery(block ir.Block) bool {
 // mask (emitGraphicsViewIDState) and the validator compares the two.
 func attachViewIDTables(
 	info container.PSVInfo, sigs graphicsPSVSigs,
-	irMod *ir.Module, ep *ir.EntryPoint, types *typifier.Typifier,
+	irMod *ir.Module, ep *ir.EntryPoint, types *typifier.Typifier, memo *viewid.Memo,
 ) container.PSVInfo {
-	deps := analyzePSVViewID(irMod, ep, types, sigs)
+	deps := analyzePSVViewID(irMod, ep, types, sigs, memo)
 	if deps == nil {
 		return info
 	}
@@ -3471,13 +3476,13 @@ func attachViewIDTables(
 // A shader that reads @builtin(view_index) has no input signature at all
 // and is still analyzed: the view index is not a signature element, so a
 // zero-input early return would drop the ViewID dependency masks.
-func analyzePSVViewID(irMod *ir.Module, ep *ir.EntryPoint, types *typifier.Typifier, sigs graphicsPSVSigs) *viewid.Deps {
+func analyzePSVViewID(irMod *ir.Module, ep *ir.EntryPoint, types *typifier.Typifier, sigs graphicsPSVSigs, memo *viewid.Memo) *viewid.Deps {
 	outElems := psvSigsToViewIDElems(sigs.PSVOutputs)
 	if len(outElems) == 0 {
 		return nil
 	}
 	inElems := psvSigsToViewIDElems(sigs.PSVInputs)
-	return viewid.Analyze(irMod, ep, types, inElems, outElems)
+	return memo.Analyze(irMod, ep, types, inElems, outElems)
 }
 
 // buildInputToOutputTable computes the PSV0 dependency table for an
@@ -3501,7 +3506,7 @@ func buildInputToOutputTable(irMod *ir.Module, ep *ir.EntryPoint, types *typifie
 	if len(psvSigsToViewIDElems(sigs.PSVInputs)) == 0 {
 		return nil
 	}
-	deps := analyzePSVViewID(irMod, ep, types, sigs)
+	deps := analyzePSVViewID(irMod, ep, types, sigs, nil)
 	if deps == nil || len(deps.InputCompToOutputComps) == 0 {
 		return nil
 	}

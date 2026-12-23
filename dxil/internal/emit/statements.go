@@ -453,15 +453,19 @@ func localsStoredToBlock(fn *ir.Function, block ir.Block, lvHandles map[ir.Expre
 //  3. It has no Init expression (Init locals are handled by initOnlyLocals)
 //  4. No stores to it exist inside control flow (if/loop/switch)
 //  5. No AccessIndex/Access chains reference it (only direct Load/Store)
+//  6. No load of it runs before the Store: that load reads the zero value,
+//     not the stored one. In `var v: vec4f; v += p;` the stored value itself
+//     reads v, and resolving that load to it never ended.
 func analyzeSingleStoreLocals(fn *ir.Function, mod *ir.Module) map[uint32]ir.ExpressionHandle {
 	lvHandles := buildLocalVarHandleMap(fn)
 	hasChainRef := findChainReferencedLocals(fn, lvHandles)
 	storeCount, storeValue := countTopLevelStores(fn, lvHandles)
 	nestedStored := findNestedStoredLocals(fn, lvHandles)
+	readFirst := findLocalsReadBeforeStore(fn, lvHandles)
 
 	result := make(map[uint32]ir.ExpressionHandle)
 	for varIdx, count := range storeCount {
-		if !isSingleStoreEligible(fn, mod, varIdx, count, nestedStored, hasChainRef) {
+		if readFirst[varIdx] || !isSingleStoreEligible(fn, mod, varIdx, count, nestedStored, hasChainRef) {
 			continue
 		}
 		result[varIdx] = storeValue[varIdx]
@@ -514,6 +518,41 @@ func countTopLevelStores(fn *ir.Function, lvHandles map[ir.ExpressionHandle]uint
 		}
 	}
 	return storeCount, storeValue
+}
+
+// findLocalsReadBeforeStore identifies locals with a load that is evaluated
+// before a store of the top-level body, in statement order.
+func findLocalsReadBeforeStore(fn *ir.Function, lvHandles map[ir.ExpressionHandle]uint32) map[uint32]bool {
+	read := make(map[uint32]bool)
+	readFirst := make(map[uint32]bool)
+	var markReads func(kind ir.StatementKind)
+	markReads = func(kind ir.StatementKind) {
+		if emit, ok := kind.(ir.StmtEmit); ok {
+			for h := emit.Range.Start; h < emit.Range.End && int(h) < len(fn.Expressions); h++ {
+				if load, ok := fn.Expressions[h].Kind.(ir.ExprLoad); ok {
+					if v, ok := lvHandles[load.Pointer]; ok {
+						read[v] = true
+					}
+				}
+			}
+			return
+		}
+		irutil.NestedBlocks(kind, func(b ir.Block) {
+			for i := range b {
+				markReads(b[i].Kind)
+			}
+		})
+	}
+	for i := range fn.Body {
+		if store, ok := fn.Body[i].Kind.(ir.StmtStore); ok {
+			if v, ok := lvHandles[store.Pointer]; ok && read[v] {
+				readFirst[v] = true
+			}
+			continue
+		}
+		markReads(fn.Body[i].Kind)
+	}
+	return readFirst
 }
 
 // findNestedStoredLocals identifies locals that have stores inside

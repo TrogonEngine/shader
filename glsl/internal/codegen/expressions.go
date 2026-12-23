@@ -1516,6 +1516,13 @@ func (w *Writer) resolveCombinedSamplerName(imageExpr, samplerExpr ir.Expression
 			return name
 		}
 	}
+	if imageHandle != nil {
+		// The sampler is an argument, or the entry point never samples this
+		// pair. The texture is declared under its own name either way.
+		if name := w.names[nameKey{kind: nameKeyGlobalVariable, handle1: uint32(*imageHandle)}]; name != "" {
+			return name
+		}
+	}
 
 	return w.fallbackCombinedName(imageExpr, samplerExpr)
 }

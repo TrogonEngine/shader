@@ -56,8 +56,8 @@ type analysisState struct {
 	outputs []SigElement
 
 	// exprTaint[h] is the per-component taint of expression h. Populated
-	// lazily on first reference.
-	exprTaint map[ir.ExpressionHandle]componentTaint
+	// lazily on first reference; nil until then.
+	exprTaint []componentTaint
 
 	// localVarTaint[varIdx] is the current per-flattened-scalar taint of
 	// local variable varIdx. Updated on StmtStore, read on ExprLoad of
@@ -84,7 +84,7 @@ func newAnalysisState(irMod *ir.Module, ep *ir.EntryPoint, types *typifier.Typif
 		types:         types,
 		inputs:        inputs,
 		outputs:       outputs,
-		exprTaint:     make(map[ir.ExpressionHandle]componentTaint),
+		exprTaint:     make([]componentTaint, len(ep.Function.Expressions)),
 		localVarTaint: make(map[uint32]componentTaint),
 		outputTaint:   make([][]scalarSet, len(outputs)),
 	}
@@ -226,7 +226,7 @@ func (s *analysisState) initArgumentTaint() {
 			if int(ai.Index) >= len(memberTaints) {
 				continue
 			}
-			s.exprTaint[ir.ExpressionHandle(exprIdx)] = memberTaints[ai.Index]
+			s.exprTaint[exprIdx] = memberTaints[ai.Index]
 		}
 	}
 }
