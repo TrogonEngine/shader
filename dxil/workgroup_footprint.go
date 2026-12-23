@@ -4,6 +4,9 @@
 package dxil
 
 import (
+	"fmt"
+	"slices"
+
 	"github.com/trogonengine/shader/internal/unsupported"
 	"github.com/trogonengine/shader/ir"
 )
@@ -87,6 +90,28 @@ func checkWorkgroupVariableBytes(m *ir.Module, ep *ir.EntryPoint) error {
 	if total > maxBytes {
 		return unsupported.Errorf("dxil: entry point %q declares more than %d bytes of workgroup (groupshared) variables, the most D3D12 accepts in a %s entry point",
 			ep.Name, maxBytes, ep.Stage)
+	}
+	return nil
+}
+
+// checkWorkgroupArrays rejects runtime-sized arrays in the workgroup memory
+// of an entry point. Validation rejects them too, but Compile does not
+// require a validated module, and the passes below need every length.
+func checkWorkgroupArrays(m *ir.Module, ep *ir.EntryPoint) error {
+	var unsized func(ty ir.TypeHandle) bool
+	unsized = func(ty ir.TypeHandle) bool {
+		switch t := m.Types[ty].Inner.(type) {
+		case ir.ArrayType:
+			return t.Size.IsRuntimeSized() || unsized(t.Base)
+		case ir.StructType:
+			return slices.ContainsFunc(t.Members, func(f ir.StructMember) bool { return unsized(f.Type) })
+		}
+		return false
+	}
+	for h := range reachableGlobalsForEntry(m, ep) {
+		if gv := &m.GlobalVariables[h]; gv.Space == ir.SpaceWorkGroup && unsized(gv.Type) {
+			return fmt.Errorf("dxil: entry point %q uses workgroup variables with a runtime-sized array", ep.Name)
+		}
 	}
 	return nil
 }

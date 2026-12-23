@@ -3328,6 +3328,9 @@ func moduleUsesInt64Atomics(m *ir.Module) bool {
 // point uses and splits its composite workgroup variables into scalars.
 func prepareEntryPoint(irModule *ir.Module, ep *ir.EntryPoint, opts Options) error {
 	unbindUnreadOutputs(irModule, ep, opts.FragmentEntryPoint)
+	if err := checkWorkgroupArrays(irModule, ep); err != nil {
+		return err
+	}
 	if opts.ZeroInitializeWorkgroupMemory == backend.ZeroInitWorkgroupPolyfill {
 		zeroInitWorkgroupMemory(irModule, ep)
 	}
