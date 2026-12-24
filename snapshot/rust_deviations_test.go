@@ -105,6 +105,11 @@ var rustDeviations = []rustDeviation{
 	{Shader: "6772-unpack-expr-accesses", File: "wgsl-6772-unpack-expr-accesses.spvasm", Kind: deviationBug,
 		Reason: "no Int8 capability or 8-bit types: pack4xI8/unpack4xI8 use the polyfill where Rust uses native Int8",
 		Card:   "NAGA-SPV-009", Fingerprint: "df47f356c54c28518f3eca03a71758d32fdef86db528bfe1827f6edda014c744"},
+	{Shader: "binding-arrays", File: "wgsl-binding-arrays.spvasm", Kind: deviationIntentional,
+		Reason: "the image that OpSampledImage combines from a non-uniform array element is marked NonUniform too, as " +
+			"VUID-RuntimeSpirv-NonUniform-06274 asks of the operand of a sampling instruction; Rust marks only the " +
+			"pointer and the loaded image, so we have 8 more decorations",
+		Fingerprint: "6765bc6e2ca5dd38fd301bbfb145ad06ec00f48c96ee1431c7ad03e54474d5a7"},
 	{Shader: "bits", File: "wgsl-bits.spvasm", Kind: deviationBug,
 		Reason: "no Int8 capability or 8-bit types: pack4xI8/unpack4xI8 use the polyfill where Rust uses native Int8",
 		Card:   "NAGA-SPV-009", Fingerprint: "9dc54aeb5e94e96d4917abe62879474a5c177232a76fd59ba7e0603efb1440a5"},
