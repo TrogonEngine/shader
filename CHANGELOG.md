@@ -9,7 +9,18 @@ The following release notes describe upstream versions. TrogonEngine keeps its o
 
 ## [Unreleased]
 
+### Added
+
+- **SPIR-V: task and mesh entry points.** They were left out of the module without an error. They are now written with
+  SPV_EXT_mesh_shader, from SPIR-V 1.4 on; an older version is a `backend.VersionError`. `@per_primitive` inputs of a
+  fragment shader are written too. The vertex and primitive counts are held to the arrays' sizes and the primitive
+  indices to the vertex count, and `spirv.Options.TaskDispatchLimits` turns a mesh dispatch past the device's limits
+  into an empty one.
+
 ### Fixed
+
+- **SPIR-V: workgroup zeroing reuses an invocation id that comes in an input struct.** The writer declared a second
+  variable for the same built-in, which Vulkan does not allow (VUID-StandaloneSpirv-OpEntryPoint-09658).
 
 - **SPIR-V: an index into a binding array is marked `NonUniform` unless it is proven uniform.** The writer marked
   only an index that came straight from a shader input. One that went through a variable, a call, `min` or a

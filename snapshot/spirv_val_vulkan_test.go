@@ -33,16 +33,13 @@ var spirvVulkanTargets = []struct {
 // spirvVulkanKnown are the Vulkan validation errors still open, by shader:
 // the message spirv-val gives at every target, and the card that fixes it. An
 // entry that no longer fails is an error, so the list shrinks with the fixes.
-var spirvVulkanKnown = map[string]struct{ message, card string }{
-	"8820-multiple-local-invocation-index-id": {"VUID-StandaloneSpirv-OpEntryPoint-09658", "BUG-ZERO-INIT-INDEX-001"},
-}
+var spirvVulkanKnown = map[string]struct{ message, card string }{}
 
 // TestSpirvValVulkan validates the corpus at every target with the zero
 // options (and the binding map of each shader's Rust parameters). A shader
 // that needs a newer version than the target is skipped there: the backend
-// refuses it with an error naming the version. So is a module without a
-// vertex, fragment or compute entry point: it declares Linkage, which no
-// Vulkan pipeline takes (mesh shaders are not written yet).
+// refuses it with an error naming the version. So is a module without an
+// entry point: it declares Linkage, which no Vulkan pipeline takes.
 func TestSpirvValVulkan(t *testing.T) {
 	spirvVal := testtools.Look(t, "spirv-val", testtools.InstallSPIRVTools)
 	shaders := loadCorpus(t)

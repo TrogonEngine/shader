@@ -2322,6 +2322,7 @@ var spvBuiltins = map[uint32]string{
 	36: "SubgroupSize", 38: "NumSubgroups", 40: "SubgroupId", 41: "SubgroupLocalInvocationId",
 	42: "VertexIndex", 43: "InstanceIndex",
 	4426: "DrawIndex", 4440: "ViewIndex", 5286: "BaryCoordKHR", 5287: "BaryCoordNoPerspKHR",
+	5294: "PrimitivePointIndicesEXT", 5295: "PrimitiveLineIndicesEXT", 5296: "PrimitiveTriangleIndicesEXT", 5299: "CullPrimitiveEXT",
 }
 
 var spvExecutionModes = map[uint32]string{
