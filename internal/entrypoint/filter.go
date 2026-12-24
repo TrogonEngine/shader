@@ -47,6 +47,7 @@ func NewFilter(m *ir.Module, ep int) Filter {
 		done:    make([]bool, len(m.Functions)),
 	}
 	epGlobals, epStages := a.scan(&m.EntryPoints[ep].Function)
+	markDeclared(&m.EntryPoints[ep], epGlobals)
 	f := Filter{Globals: epGlobals, Functions: make([]bool, len(m.Functions))}
 	for h := range m.Functions {
 		globals, st := a.function(ir.FunctionHandle(h))
@@ -67,6 +68,7 @@ func ReferencedGlobals(m *ir.Module, ep int) []bool {
 		done:    make([]bool, len(m.Functions)),
 	}
 	used, _ := a.scan(&m.EntryPoints[ep].Function)
+	markDeclared(&m.EntryPoints[ep], used)
 	for h := range m.Functions {
 		globals, _ := a.function(ir.FunctionHandle(h))
 		for i, g := range globals {
@@ -74,6 +76,17 @@ func ReferencedGlobals(m *ir.Module, ep int) []bool {
 		}
 	}
 	return used
+}
+
+// markDeclared marks the globals ep names in its attributes, the task payload
+// and the mesh output, which the stage uses whether or not its body does.
+func markDeclared(ep *ir.EntryPoint, used []bool) {
+	if p := ep.TaskPayload; p != nil && int(*p) < len(used) {
+		used[*p] = true
+	}
+	if mi := ep.MeshInfo; mi != nil && int(mi.OutputVariable) < len(used) {
+		used[mi.OutputVariable] = true
+	}
 }
 
 func subset(a, b []bool) bool {

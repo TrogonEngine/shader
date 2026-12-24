@@ -3433,102 +3433,10 @@ func (w *Writer) isBindingArrayAccess(base ir.ExpressionHandle) bool {
 	return ok
 }
 
-// isNonUniform checks if an expression's value is non-uniform (varies across invocations
-// in a subgroup/workgroup). This is a simplified version of Rust naga's uniformity analysis.
-// Returns true if the expression is potentially non-uniform.
-// Matches Rust naga's Uniformity.non_uniform_result.is_some() check.
+// isNonUniform reports whether an index may differ between invocations, in
+// which case HLSL wants it wrapped in NonUniformResourceIndex.
 func (w *Writer) isNonUniform(handle ir.ExpressionHandle) bool {
-	if w.currentFunction == nil || int(handle) >= len(w.currentFunction.Expressions) {
-		return false
-	}
-	return w.isNonUniformRecursive(handle, 0)
-}
-
-func (w *Writer) isNonUniformRecursive(handle ir.ExpressionHandle, depth int) bool {
-	if depth > 20 {
-		return false // Prevent infinite recursion
-	}
-	if w.currentFunction == nil || int(handle) >= len(w.currentFunction.Expressions) {
-		return false
-	}
-
-	expr := w.currentFunction.Expressions[handle]
-	switch e := expr.Kind.(type) {
-	case ir.Literal:
-		return false // Constants are uniform
-	case ir.ExprConstant:
-		return false // Constants are uniform
-	case ir.ExprOverride:
-		return false // Overrides are uniform
-	case ir.ExprZeroValue:
-		return false // Zero values are uniform
-	case ir.ExprSplat:
-		return w.isNonUniformRecursive(e.Value, depth+1)
-	case ir.ExprFunctionArgument:
-		// Function arguments are non-uniform unless they're specific per-workgroup builtins
-		if int(e.Index) < len(w.currentFunction.Arguments) {
-			arg := &w.currentFunction.Arguments[e.Index]
-			if arg.Binding != nil {
-				if bb, ok := (*arg.Binding).(ir.BuiltinBinding); ok {
-					switch bb.Builtin {
-					case ir.BuiltinWorkGroupID, ir.BuiltinNumWorkGroups:
-						return false
-					}
-				}
-			}
-		}
-		return true // Most function arguments are non-uniform (fragment inputs, etc.)
-	case ir.ExprGlobalVariable:
-		if int(e.Variable) < len(w.module.GlobalVariables) {
-			gv := &w.module.GlobalVariables[e.Variable]
-			switch gv.Space {
-			case ir.SpaceUniform:
-				return false // Uniform data
-			case ir.SpaceWorkGroup:
-				return false // Workgroup memory is per-group (uniform within group)
-			case ir.SpaceHandle:
-				return false // Handle space (textures/samplers) is uniform
-			case ir.SpaceStorage:
-				if !gv.Access.Contains(ir.StorageAccessStore) {
-					return false // Read-only storage is uniform
-				}
-				return true // Read-write storage is non-uniform
-			default:
-				return true // Private, Function are non-uniform
-			}
-		}
-		return false
-	case ir.ExprLocalVariable:
-		return true // Local variables are non-uniform (could have been written with non-uniform data)
-	case ir.ExprLoad:
-		return w.isNonUniformRecursive(e.Pointer, depth+1)
-	case ir.ExprAccess:
-		// Non-uniform if either base or index is non-uniform
-		return w.isNonUniformRecursive(e.Base, depth+1) || w.isNonUniformRecursive(e.Index, depth+1)
-	case ir.ExprAccessIndex:
-		return w.isNonUniformRecursive(e.Base, depth+1)
-	case ir.ExprUnary:
-		return w.isNonUniformRecursive(e.Expr, depth+1)
-	case ir.ExprBinary:
-		return w.isNonUniformRecursive(e.Left, depth+1) || w.isNonUniformRecursive(e.Right, depth+1)
-	case ir.ExprSelect:
-		return w.isNonUniformRecursive(e.Condition, depth+1) ||
-			w.isNonUniformRecursive(e.Accept, depth+1) ||
-			w.isNonUniformRecursive(e.Reject, depth+1)
-	case ir.ExprAs:
-		return w.isNonUniformRecursive(e.Expr, depth+1)
-	case ir.ExprCompose:
-		for _, comp := range e.Components {
-			if w.isNonUniformRecursive(comp, depth+1) {
-				return true
-			}
-		}
-		return false
-	case ir.ExprSwizzle:
-		return w.isNonUniformRecursive(e.Vector, depth+1)
-	default:
-		return true // Conservative: unknown expressions are non-uniform
-	}
+	return w.currentFunction != nil && irutil.NonUniform(w.module, w.currentFunction, handle)
 }
 
 // isBindingArrayOfSamplers checks if a global variable is a binding array of samplers.

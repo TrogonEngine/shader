@@ -133,6 +133,7 @@ type Backend struct {
 
 	// Track used extensions (to avoid duplicates)
 	usedExtensions map[string]bool
+	nonUniform     map[uint32]bool // ids with the NonUniform mark; nil until the first
 
 	// Cached void type ID (only one void type allowed in SPIR-V)
 	voidTypeID uint32
@@ -161,6 +162,10 @@ type Backend struct {
 	// Workgroup init polyfill: LocalInvocationId Input variable IDs per entry point.
 	// Created when the entry point has workgroup variables that need zero-initialization.
 	workgroupInitVars map[int]uint32
+
+	// meshInterface holds, by entry point, the Input and Output variables
+	// the wrapper of a mesh entry point declares (mesh.go).
+	meshInterface map[int][]uint32
 
 	// F16 I/O polyfill: maps an Input/Output variable ID to its f32 value type ID.
 	// When UseStorageInputOutput16 is false, f16 I/O variables are declared with
@@ -253,6 +258,7 @@ func NewBackend(options Options) *Backend {
 		layoutFreeTypeIDs:     make(map[ir.TypeHandle]uint32, 4),
 		forcePointSizeVars:    make(map[int]uint32, 2),
 		workgroupInitVars:     make(map[int]uint32, 2),
+		meshInterface:         make(map[int][]uint32),
 		wrappedFuncIDs:        make(map[wrappedBinaryOp]uint32, 4),
 		f16PolyfillVars:       make(map[uint32]uint32, 4),
 		sampleMaskVars:        make(map[uint32]bool, 2),
@@ -316,12 +322,14 @@ func (b *Backend) Reset() {
 	clear(b.matrixTypeIDs)
 	clear(b.usedCapabilities)
 	clear(b.usedExtensions)
+	clear(b.nonUniform)
 	clear(b.funcTypeIDs)
 	clear(b.wrappedStorageVars)
 	clear(b.blockDecoratedTypes)
 	clear(b.layoutFreeTypeIDs)
 	clear(b.forcePointSizeVars)
 	clear(b.workgroupInitVars)
+	clear(b.meshInterface)
 	clear(b.wrappedFuncIDs)
 	clear(b.f16PolyfillVars)
 	clear(b.sampleMaskVars)
@@ -398,8 +406,7 @@ func (b *Backend) newIB() *InstructionBuilder {
 	}
 }
 
-// writesEntryPoint reports whether the module written holds entry point i
-// (the mesh and task stages, which the backend never writes, aside).
+// writesEntryPoint reports whether the module written holds entry point i.
 func (b *Backend) writesEntryPoint(i int) bool {
 	return b.epIndex == entrypoint.All || i == b.epIndex
 }
@@ -533,10 +540,9 @@ func (b *Backend) Compile(module *ir.Module) ([]byte, error) {
 	}
 
 	// 13. Linkage capability for modules without compilable entry points
-	// Count non-mesh/task entry points (mesh/task are skipped in SPIR-V)
 	compilableEPs := 0
-	for i, ep := range b.module.EntryPoints {
-		if b.writesEntryPoint(i) && ep.Stage != ir.StageTask && ep.Stage != ir.StageMesh {
+	for i := range b.module.EntryPoints {
+		if b.writesEntryPoint(i) {
 			compilableEPs++
 		}
 	}
@@ -632,6 +638,10 @@ func (b *Backend) decorateNonUniformBindingArrayAccess(id uint32) {
 	b.addCapability(spvenums.CapabilityShaderNonUniform)
 	b.addExtension("SPV_EXT_descriptor_indexing")
 	b.builder.AddDecorate(id, spvenums.DecorationNonUniform)
+	if b.nonUniform == nil {
+		b.nonUniform = make(map[uint32]bool)
+	}
+	b.nonUniform[id] = true
 }
 
 // emitDebugNames adds debug names for types, constants, globals, and functions.
@@ -1734,9 +1744,8 @@ func (b *Backend) emitGlobals() error {
 		if !b.writesGlobal(handle) {
 			continue // Rust writes a dummy: no OpVariable, the handles stay
 		}
-		// Skip TaskPayload globals — mesh/task shaders not supported in SPIR-V (matches Rust naga)
 		if global.Space == ir.SpaceTaskPayload {
-			continue
+			b.useMeshShading()
 		}
 
 		// Get the variable type: layout-free where Vulkan forbids layout
@@ -2033,11 +2042,6 @@ func (b *Backend) emitEntryPointInterfaceVars() error {
 			continue
 		}
 		entryPoint := &b.module.EntryPoints[epIdx]
-		// Rust naga does not support mesh/task shaders in SPIR-V backend
-		// (marked unreachable! in write_entry_point). Skip them gracefully.
-		if entryPoint.Stage == ir.StageTask || entryPoint.Stage == ir.StageMesh {
-			continue
-		}
 		fn := &entryPoint.Function
 		inputVars := make([]*entryPointInput, len(fn.Arguments))
 
@@ -2188,8 +2192,9 @@ func (b *Backend) emitEntryPointInterfaceVars() error {
 
 		b.entryInputVars[epIdx] = inputVars
 
-		// Create output variables for function result
-		if fn.Result != nil {
+		// Create output variables for function result. A task entry point's
+		// is the size of its mesh dispatch, which goes to an instruction.
+		if fn.Result != nil && entryPoint.Stage != ir.StageTask {
 			resultTypeID, err := b.emitType(fn.Result.Type)
 			if err != nil {
 				return err
@@ -2364,6 +2369,12 @@ func (b *Backend) addInterpolationDecorations(varID uint32, loc ir.LocationBindi
 	// Per Vulkan VUIDs, skip interpolation decorations in these cases
 	noDecorations := (class == spvenums.StorageClassInput && stage == ir.StageVertex) ||
 		(class == spvenums.StorageClassOutput && stage == ir.StageFragment)
+
+	// A per-primitive value has nothing to interpolate.
+	if loc.PerPrimitive {
+		b.useMeshShading()
+		b.builder.AddDecorate(varID, spvenums.DecorationPerPrimitiveEXT)
+	}
 
 	// Rust naga's map_binding (back/spv/writer.rs).
 	if !noDecorations {
@@ -2562,6 +2573,8 @@ func builtinToSPIRV(builtin ir.BuiltinValue, storageClass spvenums.StorageClass)
 		return spvenums.BuiltInDrawIndex
 	case ir.BuiltinViewIndex:
 		return spvenums.BuiltInViewIndex
+	case ir.BuiltinCullPrimitive:
+		return spvenums.BuiltInCullPrimitiveEXT
 	default:
 		// Never a silent stand-in (it was Position): checkBuiltins refuses
 		// an entry point that uses a built-in without a mapping.
@@ -2573,9 +2586,7 @@ func builtinToSPIRV(builtin ir.BuiltinValue, storageClass spvenums.StorageClass)
 const builtInUnmapped spvenums.BuiltIn = ^spvenums.BuiltIn(0)
 
 // checkBuiltins refuses an entry point the backend writes whose interface
-// uses a built-in builtinToSPIRV cannot map, or a per-primitive location:
-// Rust decorates it PerPrimitiveEXT for mesh shading, which this backend
-// does not write (no MeshShadingEXT).
+// uses a built-in builtinToSPIRV cannot map.
 func (b *Backend) checkBuiltins() error {
 	check := func(ep *ir.EntryPoint, binding *ir.Binding, sc spvenums.StorageClass) error {
 		if binding == nil {
@@ -2593,14 +2604,11 @@ func (b *Backend) checkBuiltins() error {
 				return unsupported.Errorf("spirv: entry point %q: built-in %s is not supported", ep.Name, bi.Builtin)
 			}
 		}
-		if loc, ok := (*binding).(ir.LocationBinding); ok && loc.PerPrimitive {
-			return unsupported.Errorf("spirv: entry point %q: location %d: per_primitive is not supported", ep.Name, loc.Location)
-		}
 		return nil
 	}
 	for i := range b.module.EntryPoints {
 		ep := &b.module.EntryPoints[i]
-		if !b.writesEntryPoint(i) || ep.Stage == ir.StageMesh || ep.Stage == ir.StageTask {
+		if !b.writesEntryPoint(i) {
 			continue
 		}
 		for _, arg := range ep.Function.Arguments {
@@ -2615,7 +2623,7 @@ func (b *Backend) checkBuiltins() error {
 				}
 			}
 		}
-		if res := ep.Function.Result; res != nil {
+		if res := ep.Function.Result; res != nil && ep.Stage != ir.StageTask {
 			if err := check(ep, res.Binding, spvenums.StorageClassOutput); err != nil {
 				return err
 			}
@@ -2637,11 +2645,6 @@ func (b *Backend) emitEntryPoints() error {
 		if !b.writesEntryPoint(epIdx) {
 			continue
 		}
-		// Skip mesh/task entry points — not supported in SPIR-V (matches Rust naga)
-		if entryPoint.Stage == ir.StageTask || entryPoint.Stage == ir.StageMesh {
-			continue
-		}
-
 		// Get function ID (entry point functions have their own ID map)
 		funcID, ok := b.entryPointFuncIDs[epIdx]
 		if !ok {
@@ -2657,6 +2660,10 @@ func (b *Backend) emitEntryPoints() error {
 			execModel = spvenums.ExecutionModelFragment
 		case ir.StageCompute:
 			execModel = spvenums.ExecutionModelGLCompute
+		case ir.StageTask:
+			execModel = spvenums.ExecutionModelTaskEXT
+		case ir.StageMesh:
+			execModel = spvenums.ExecutionModelMeshEXT
 		default:
 			return unsupported.Errorf("unsupported shader stage: %v", entryPoint.Stage)
 		}
@@ -2710,7 +2717,7 @@ func (b *Backend) emitEntryPoints() error {
 		// (not just Input/Output) to be listed in OpEntryPoint.
 		spvVersionWord := (uint32(b.options.Version.Major) << 16) | (uint32(b.options.Version.Minor) << 8)
 		if spvVersionWord >= 0x10400 {
-			usedGlobals := b.collectUsedGlobalVars(&entryPoint.Function)
+			usedGlobals := b.entryGlobals(epIdx)
 			for _, gvHandle := range usedGlobals {
 				if varID, ok := b.globalIDs[gvHandle]; ok {
 					interfaces = append(interfaces, varID)
@@ -2727,6 +2734,7 @@ func (b *Backend) emitEntryPoints() error {
 		if wgVarID, ok := b.workgroupInitVars[epIdx]; ok {
 			interfaces = append(interfaces, wgVarID)
 		}
+		interfaces = append(interfaces, b.meshInterface[epIdx]...)
 		if b.fragDepthRangeEPs[epIdx] && spvVersionWord >= 0x10400 {
 			interfaces = append(interfaces, b.fragDepthRange)
 		}
@@ -2765,6 +2773,9 @@ func (b *Backend) emitEntryPoints() error {
 				entryPoint.Workgroup[0],
 				entryPoint.Workgroup[1],
 				entryPoint.Workgroup[2])
+
+		case ir.StageTask, ir.StageMesh:
+			b.addMeshEntryModes(funcID, &b.module.EntryPoints[epIdx])
 		}
 	}
 	return nil
@@ -2849,17 +2860,24 @@ func (b *Backend) emitWorkgroupInitPolyfill(epIdx int, fn *ir.Function, emitter 
 		typeID uint32
 	}
 	var workgroupVars []wgVar
-	usedGlobals := b.collectUsedGlobalVars(fn)
+	usedGlobals := b.entryGlobals(epIdx)
+	// The task stage writes its payload; the mesh stage only reads it.
+	writesPayload := b.module.EntryPoints[epIdx].Stage == ir.StageTask
 	for _, gvHandle := range usedGlobals {
 		gv := b.module.GlobalVariables[gvHandle]
-		if gv.Space == ir.SpaceWorkGroup {
+		if gv.Space == ir.SpaceWorkGroup && b.options.ZeroInitializeWorkgroupMemory == backend.ZeroInitWorkgroupPolyfill ||
+			gv.Space == ir.SpaceTaskPayload && writesPayload {
 			varID, ok := b.globalIDs[gvHandle]
 			if !ok {
 				continue
 			}
 			// Get the type of the variable (not the pointer type, the actual type).
 			// Use layout-free type for Workgroup — must match what emitGlobals used.
-			typeID, err := b.emitTypeWithoutLayout(gv.Type)
+			sc, err := addressSpaceToStorageClass(gv.Space)
+			if err != nil {
+				return err
+			}
+			typeID, err := b.layoutTypeID(gv.Type, !b.layoutFree(sc))
 			if err != nil {
 				return err
 			}
@@ -2883,20 +2901,9 @@ func (b *Backend) emitWorkgroupInitPolyfill(epIdx int, fn *ir.Function, emitter 
 		return err
 	}
 
-	for i, arg := range fn.Arguments {
-		if arg.Binding != nil {
-			if bb, ok := (*arg.Binding).(ir.BuiltinBinding); ok {
-				if bb.Builtin == ir.BuiltinLocalInvocationID {
-					hasLocalInvocIDArg = true
-					// Load from the corresponding input variable
-					inputVars := b.entryInputVars[epIdx]
-					if i < len(inputVars) && inputVars[i] != nil && inputVars[i].singleVarID != 0 {
-						localInvocID = b.builder.AddLoad(vec3uType, inputVars[i].singleVarID)
-					}
-					break
-				}
-			}
-		}
+	if varID := b.entryBuiltinInput(epIdx, ir.BuiltinLocalInvocationID); varID != 0 {
+		hasLocalInvocIDArg = true
+		localInvocID = b.builder.AddLoad(vec3uType, varID)
 	}
 
 	if !hasLocalInvocIDArg {
@@ -3337,8 +3344,7 @@ func (b *Backend) emitFunctions() error {
 		}
 	}
 	for epIdx := range b.module.EntryPoints {
-		// Skip mesh/task entry points — not supported in SPIR-V (matches Rust naga)
-		if !b.writesEntryPoint(epIdx) || b.module.EntryPoints[epIdx].Stage == ir.StageTask || b.module.EntryPoints[epIdx].Stage == ir.StageMesh {
+		if !b.writesEntryPoint(epIdx) {
 			continue
 		}
 		fn := &b.module.EntryPoints[epIdx].Function
@@ -3359,8 +3365,7 @@ func (b *Backend) emitFunctions() error {
 	}
 	// Emit entry point functions (stored inline in EntryPoints, not in Functions[])
 	for epIdx := range b.module.EntryPoints {
-		// Skip mesh/task entry points — not supported in SPIR-V (matches Rust naga)
-		if !b.writesEntryPoint(epIdx) || b.module.EntryPoints[epIdx].Stage == ir.StageTask || b.module.EntryPoints[epIdx].Stage == ir.StageMesh {
+		if !b.writesEntryPoint(epIdx) {
 			continue
 		}
 		fn := &b.module.EntryPoints[epIdx].Function
@@ -3407,7 +3412,15 @@ func (b *Backend) emitFunctionImpl(fn *ir.Function, isEntryPoint bool, handle ir
 	if isEntryPoint {
 		// Entry point functions are void with no parameters in SPIR-V.
 		// They use Input/Output global variables instead.
+		// A task entry point's body returns the size of its mesh dispatch to
+		// the wrapper that ends the stage (mesh.go).
 		returnTypeID = b.getVoidType()
+		if fn.Result != nil && b.module.EntryPoints[epIdx].Stage == ir.StageTask {
+			var err error
+			if returnTypeID, err = b.emitType(fn.Result.Type); err != nil {
+				return err
+			}
+		}
 		paramTypeIDs = nil
 	} else {
 		// Regular function - determine return type
@@ -3875,9 +3888,11 @@ func (b *Backend) emitFunctionImpl(fn *ir.Function, isEntryPoint bool, handle ir
 	// For compute entry points, generate code that zero-initializes all workgroup
 	// variables when local_invocation_id == (0,0,0), followed by a barrier.
 	// This matches Rust naga's ZeroInitializeWorkgroupMemoryMode::Polyfill.
-	if isEntryPoint && epIdx >= 0 && b.options.ZeroInitializeWorkgroupMemory == backend.ZeroInitWorkgroupPolyfill {
+	// No mode of the device zeroes a task payload, so that is always written.
+	if isEntryPoint && epIdx >= 0 && b.options.ZeroInitializeWorkgroupMemory != backend.ZeroInitWorkgroupNone {
 		entryPoint := &b.module.EntryPoints[epIdx]
-		if entryPoint.Stage == ir.StageCompute {
+		if entryPoint.Stage == ir.StageCompute && b.options.ZeroInitializeWorkgroupMemory == backend.ZeroInitWorkgroupPolyfill ||
+			isMeshStage(entryPoint.Stage) {
 			if err := b.emitWorkgroupInitPolyfill(epIdx, fn, emitter, &fb); err != nil {
 				return err
 			}
@@ -3907,6 +3922,9 @@ func (b *Backend) emitFunctionImpl(fn *ir.Function, isEntryPoint bool, handle ir
 	// Serialize all blocks into the flat instruction list
 	b.builder.functions = append(b.builder.functions, fb.ToInstructions()...)
 
+	if isEntryPoint && isMeshStage(b.module.EntryPoints[epIdx].Stage) {
+		return b.emitMeshWrapper(epIdx, funcID, returnTypeID)
+	}
 	return nil
 }
 
@@ -3986,6 +4004,23 @@ type ExpressionEmitter struct {
 	rayQueryTrackers map[ir.ExpressionHandle]rayQueryTrackerIDs
 }
 
+// combineSampledImage joins an image and a sampler. The result carries the
+// NonUniform mark of either, because it is the operand that the sampling
+// instruction reads the descriptors through (VUID-RuntimeSpirv-NonUniform-06274).
+func (e *ExpressionEmitter) combineSampledImage(typeID, imageID, samplerID uint32) uint32 {
+	id := e.backend.builder.AllocID()
+	ib := e.newIB()
+	ib.AddWord(typeID)
+	ib.AddWord(id)
+	ib.AddWord(imageID)
+	ib.AddWord(samplerID)
+	e.backend.builder.funcAppend(ib.Build(spvenums.OpSampledImage))
+	if e.backend.nonUniform[imageID] || e.backend.nonUniform[samplerID] {
+		e.backend.decorateNonUniformBindingArrayAccess(id)
+	}
+	return id
+}
+
 // deferredComplexStore represents a local variable whose init expression
 // contains an ExprCallResult somewhere in its expression tree.
 type deferredComplexStore struct {
@@ -4008,76 +4043,7 @@ func (e *ExpressionEmitter) isNonUniformBindingArrayAccess(base, index ir.Expres
 		return false
 	}
 
-	// Check if the index expression is non-uniform.
-	// Rust uses full uniformity analysis (fun_info[index].uniformity.non_uniform_result).
-	// We use a simplified trace: an expression is non-uniform if it ultimately derives
-	// from a fragment/compute shader input (FunctionArgument).
-	return e.isNonUniformExpression(index)
-}
-
-// isNonUniformExpression returns true if the expression is non-uniform (varies across
-// invocations in the same subgroup). This is a simplified uniformity analysis:
-// - FunctionArgument in a fragment shader entry point -> non-uniform
-// - Constants, Literals -> uniform
-// - GlobalVariable (uniform/storage buffer) loads -> uniform
-// - Expressions derived from non-uniform sources -> non-uniform
-func (e *ExpressionEmitter) isNonUniformExpression(handle ir.ExpressionHandle) bool {
-	if int(handle) >= len(e.function.Expressions) {
-		return false
-	}
-	expr := e.function.Expressions[handle]
-	switch k := expr.Kind.(type) {
-	case ir.ExprFunctionArgument:
-		// Fragment shader inputs are non-uniform (vary per fragment).
-		// In Rust naga, these get non_uniform_result set during uniformity analysis.
-		if !e.isEntryPoint {
-			return false
-		}
-		ep := &e.backend.module.EntryPoints[e.epIdx]
-		return ep.Stage == ir.StageFragment || ep.Stage == ir.StageCompute
-	case ir.ExprAccess:
-		// Propagate non-uniformity from the index
-		return e.isNonUniformExpression(k.Index) || e.isNonUniformExpression(k.Base)
-	case ir.ExprAccessIndex:
-		// AccessIndex with constant index: non-uniformity comes from base only
-		return e.isNonUniformExpression(k.Base)
-	case ir.ExprLoad:
-		return e.isNonUniformExpression(k.Pointer)
-	case ir.ExprBinary:
-		return e.isNonUniformExpression(k.Left) || e.isNonUniformExpression(k.Right)
-	case ir.ExprUnary:
-		return e.isNonUniformExpression(k.Expr)
-	case ir.ExprAs:
-		return e.isNonUniformExpression(k.Expr)
-	case ir.ExprGlobalVariable:
-		// Global variables themselves are uniform (uniform/storage buffer)
-		return false
-	case ir.ExprLocalVariable:
-		// Local variables are conservatively uniform (they could be assigned non-uniform
-		// values, but tracking that requires full data-flow analysis). For the binding-arrays
-		// test case, the non-uniform index is used directly from a let-binding which goes
-		// through Load, not LocalVariable stores.
-		return false
-	case ir.Literal:
-		return false
-	case ir.ExprConstant:
-		return false
-	case ir.ExprZeroValue:
-		return false
-	case ir.ExprCompose:
-		for _, arg := range k.Components {
-			if e.isNonUniformExpression(arg) {
-				return true
-			}
-		}
-		return false
-	case ir.ExprSplat:
-		return e.isNonUniformExpression(k.Value)
-	default:
-		// Conservative: treat unknown expressions as potentially non-uniform
-		// This is safe (may produce extra decorations but never misses one)
-		return false
-	}
+	return irutil.NonUniform(e.backend.module, e.function, index)
 }
 
 // setCurrentBlock switches the instruction emission sink to a new block.
@@ -8604,14 +8570,7 @@ func (e *ExpressionEmitter) emitImageSample(sample ir.ExprImageSample) (uint32, 
 	if err != nil {
 		return 0, err
 	}
-	sampledImageID := e.backend.builder.AllocID()
-
-	sampledImageBuilder := e.newIB()
-	sampledImageBuilder.AddWord(sampledImageTypeID)
-	sampledImageBuilder.AddWord(sampledImageID)
-	sampledImageBuilder.AddWord(imageID)
-	sampledImageBuilder.AddWord(samplerID)
-	e.backend.builder.funcAppend(sampledImageBuilder.Build(spvenums.OpSampledImage))
+	sampledImageID := e.combineSampledImage(sampledImageTypeID, imageID, samplerID)
 
 	// Handle gather operations (textureGather / textureGatherCompare)
 	if sample.Gather != nil {
@@ -9594,13 +9553,7 @@ func (e *ExpressionEmitter) emitImageQuery(query ir.ExprImageQuery) (uint32, err
 		if err != nil {
 			return 0, err
 		}
-		sampledImageID := e.backend.builder.AllocID()
-		sampledImageBuilder := e.newIB()
-		sampledImageBuilder.AddWord(sampledImageTypeID)
-		sampledImageBuilder.AddWord(sampledImageID)
-		sampledImageBuilder.AddWord(imageID)
-		sampledImageBuilder.AddWord(samplerID)
-		e.backend.builder.funcAppend(sampledImageBuilder.Build(spvenums.OpSampledImage))
+		sampledImageID := e.combineSampledImage(sampledImageTypeID, imageID, samplerID)
 
 		floatID, err := e.backend.emitScalarType(ir.ScalarType{Kind: ir.ScalarFloat, Width: 4})
 		if err != nil {

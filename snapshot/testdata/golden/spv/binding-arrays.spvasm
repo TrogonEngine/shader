@@ -43,10 +43,12 @@
                OpDecorate %_112 5300
                OpDecorate %_113 5300
                OpDecorate %_114 5300
+               OpDecorate %_116 5300
                OpDecorate %_137 5300
                OpDecorate %_138 5300
                OpDecorate %_139 5300
                OpDecorate %_140 5300
+               OpDecorate %_142 5300
                OpDecorate %_155 5300
                OpDecorate %_156 5300
                OpDecorate %_174 5300
@@ -59,26 +61,32 @@
                OpDecorate %_228 5300
                OpDecorate %_229 5300
                OpDecorate %_230 5300
+               OpDecorate %_232 5300
                OpDecorate %_251 5300
                OpDecorate %_252 5300
                OpDecorate %_253 5300
                OpDecorate %_254 5300
+               OpDecorate %_256 5300
                OpDecorate %_275 5300
                OpDecorate %_276 5300
                OpDecorate %_277 5300
                OpDecorate %_278 5300
+               OpDecorate %_280 5300
                OpDecorate %_299 5300
                OpDecorate %_300 5300
                OpDecorate %_301 5300
                OpDecorate %_302 5300
+               OpDecorate %_304 5300
                OpDecorate %_323 5300
                OpDecorate %_324 5300
                OpDecorate %_325 5300
                OpDecorate %_326 5300
+               OpDecorate %_328 5300
                OpDecorate %_347 5300
                OpDecorate %_348 5300
                OpDecorate %_349 5300
                OpDecorate %_350 5300
+               OpDecorate %_352 5300
                OpDecorate %_361 5300
                OpDecorate %_362 5300
          %_2 = OpTypeVoid
