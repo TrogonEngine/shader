@@ -169,7 +169,7 @@ func (e *Emitter) emitExpression(fn *ir.Function, handle ir.ExpressionHandle) (i
 		return 0, fmt.Errorf("ExprRayQueryProceedResult [%d] not yet populated", handle)
 
 	case ir.ExprRayQueryGetIntersection:
-		valueID, err = e.emitRayQueryGetIntersection(fn, ek)
+		valueID, err = e.emitRayQueryGetIntersection(fn, handle, ek)
 
 	case ir.ExprCallResult:
 		// CallResult values are set by emitStmtCall.
@@ -5401,6 +5401,10 @@ func (e *Emitter) emitLocalVariable(fn *ir.Function, lv ir.ExprLocalVariable) (i
 
 	localVar := &fn.LocalVars[lv.Variable]
 	irType := e.ir.Types[localVar.Type]
+
+	if e.isRayQuery(localVar.Type) {
+		return e.allocateRayQuery(uint32(lv.Variable)), nil
+	}
 
 	// For struct types, allocate the full struct (GEP will be used for member access).
 	if _, isSt := irType.Inner.(ir.StructType); isSt {

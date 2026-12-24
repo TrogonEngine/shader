@@ -2103,6 +2103,8 @@ func (e *Emitter) getSRVStructType(res *resourceInfo) *module.Type {
 		return e.mod.GetStructType("struct.ByteAddressBuffer", []*module.Type{e.mod.GetIntType(32)})
 	case 12: // StructuredBuffer
 		return e.mod.GetStructType("class.StructuredBuffer<unsigned int>", []*module.Type{e.mod.GetIntType(32)})
+	case 16: // RTAccelerationStructure
+		return e.getAccelerationStructType()
 	}
 
 	// Texture SRV: build class.TextureXD<ELEM> with proper members.

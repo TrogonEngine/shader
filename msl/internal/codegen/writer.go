@@ -242,9 +242,9 @@ type Writer struct {
 	// currentExpr is the expression writeExpressionKind is writing.
 	currentExpr ir.ExpressionHandle
 
-	// needsRayQuery is set to true when the module contains RayQuery types,
-	// triggering emission of the _RayQuery struct and _map_intersection_type helper.
-	needsRayQuery bool
+	// rayIntersectionWritten says which of the helpers that read a ray
+	// query's candidate and committed intersection are written.
+	rayIntersectionWritten [2]bool
 
 	// modfResultTypes tracks the modf result struct variants needed (by scalar/vector type).
 	// Each entry describes a _modf_result_* struct to emit.
@@ -561,9 +561,6 @@ func (w *Writer) writeModule() error {
 	// 1c. Scan globals for runtime-sized arrays → _mslBufferSizes struct members
 	w.scanBufferSizeGlobals()
 
-	// 1d. Scan types for RayQuery → _RayQuery struct and _map_intersection_type helper
-	w.scanRayQueryTypes()
-
 	// 1e. Pre-scan for ClampToEdge texture sampling.
 	w.scanClampToEdge()
 
@@ -685,13 +682,12 @@ func (w *Writer) writeModule() error {
 	wrappedFuncsCode := w.Out.String()
 
 	// 6. Now we know the effective Metal version and which helpers are needed.
-	//    Assemble final output: header, DefaultConstructible, RayQuery,
+	//    Assemble final output: header, DefaultConstructible,
 	//    types, wrapped structs, wrapped funcs, constants, then functions
 	//    with demand-driven helper interleaving.
 	w.Out = typesOut
 	w.writeHeader()
 	w.writeDefaultConstructible()
-	w.writeRayQueryStruct()
 	w.Out.WriteString(typesCode)
 	w.Out.WriteString(wrappedStructsCode)
 
@@ -760,8 +756,9 @@ func (w *Writer) writeModule() error {
 			}
 		}
 		needsExternalHelpers := needsExtSample || needsExtLoad || needsExtDimensions
+		rayHelpers := w.newRayIntersectionHelpers(fo.code)
 
-		if len(newHelpers) > 0 || len(newDotWrappers) > 0 || len(newF2I) > 0 || len(newAbs) > 0 || len(newNeg) > 0 || needsClampToEdge || needsExternalHelpers {
+		if len(newHelpers) > 0 || len(newDotWrappers) > 0 || len(newF2I) > 0 || len(newAbs) > 0 || len(newNeg) > 0 || needsClampToEdge || needsExternalHelpers || len(rayHelpers) > 0 {
 			// Blank line before helpers if there are regular functions before them
 			if fo.isRegularFunction {
 				w.WriteLine("")
@@ -787,6 +784,9 @@ func (w *Writer) writeModule() error {
 			if needsExtDimensions {
 				w.writeExternalTextureDimensionsHelper()
 			}
+			for _, committed := range rayHelpers {
+				w.writeRayIntersectionHelper(committed)
+			}
 			helpersStr := w.Out.String()
 			w.Out = savedOut
 
@@ -797,7 +797,12 @@ func (w *Writer) writeModule() error {
 			w.Out.WriteString(helpersStr)
 		}
 
-		w.Out.WriteString(fo.code)
+		code := fo.code
+		if fo.isRegularFunction && len(rayHelpers) > 0 {
+			// Rust naga leaves no blank line after these.
+			code = strings.TrimPrefix(code, "\n")
+		}
+		w.Out.WriteString(code)
 		prevHelpers = fo.helpersAfter
 		prevDotWrappers = fo.dotWrappersAfter
 		prevF2I = fo.f2iHelpersAfter
@@ -841,41 +846,6 @@ func (w *Writer) scanBufferSizeGlobals() {
 		}
 	}
 	w.needsSizesBuffer = len(w.bufferSizeGlobals) > 0
-}
-
-// scanRayQueryTypes scans the module for RayQuery types.
-// If any are found, needsRayQuery is set to true so the _RayQuery struct
-// and _map_intersection_type helper are emitted.
-func (w *Writer) scanRayQueryTypes() {
-	for _, typ := range w.module.Types {
-		if _, ok := typ.Inner.(ir.RayQueryType); ok {
-			w.needsRayQuery = true
-			return
-		}
-	}
-}
-
-// writeRayQueryStruct emits the _RayQuery struct and _map_intersection_type helper.
-// Matches Rust naga output for Metal 2.4+ ray tracing shaders; a lower
-// Options.LangVersion was refused by checkModuleVersion.
-func (w *Writer) writeRayQueryStruct() {
-	if !w.needsRayQuery {
-		return
-	}
-	w.WriteLine("struct _RayQuery {")
-	w.PushIndent()
-	w.WriteLine("metal::raytracing::intersector<metal::raytracing::instancing, metal::raytracing::triangle_data, metal::raytracing::world_space_data> intersector;")
-	w.WriteLine("metal::raytracing::intersector<metal::raytracing::instancing, metal::raytracing::triangle_data, metal::raytracing::world_space_data>::result_type intersection;")
-	w.WriteLine("bool ready = false;")
-	w.PopIndent()
-	w.WriteLine("};")
-	w.WriteLine("constexpr metal::uint _map_intersection_type(const metal::raytracing::intersection_type ty) {")
-	w.PushIndent()
-	w.WriteLine("return ty==metal::raytracing::intersection_type::triangle ? 1 : ")
-	w.WriteLine("    ty==metal::raytracing::intersection_type::bounding_box ? 4 : 0;")
-	w.PopIndent()
-	w.WriteLine("}")
-	w.WriteLine("")
 }
 
 // writeModfFrexpStructs emits _modf_result_* and _frexp_result_* struct definitions
@@ -1407,10 +1377,10 @@ func (w *Writer) writeHeader() {
 	w.WriteLine("#include <simd/simd.h>")
 	w.WriteLine("")
 	w.WriteLine("using metal::uint;")
-	// Trailing blank line is omitted when DefaultConstructible or _RayQuery follows
+	// Trailing blank line is omitted when DefaultConstructible follows
 	// immediately. Matches Rust naga output where the struct starts right after
 	// "using metal::uint;".
-	if !w.needsDefaultConstructible && !w.needsRayQuery {
+	if !w.needsDefaultConstructible {
 		w.WriteLine("")
 	}
 }

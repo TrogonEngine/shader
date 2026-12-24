@@ -160,9 +160,6 @@ var dxilKnownFailures = map[string]string{
 	"atomicOps-float32/cs_main":   "P2-API-005",
 	"early-depth-test-force/main": "P2-DXIL-100",
 
-	"ray-query/main":                  "P1-DXIL-075",
-	"ray-query-no-init-tracking/main": "P1-DXIL-075",
-
 	// Mesh and amplification shaders.
 	"mesh-shader/ts_main":                 "P2-DXIL-097",
 	"mesh-shader/ts_divergent":            "P2-DXIL-097",

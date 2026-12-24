@@ -145,6 +145,9 @@ func (w *Writer) writeLocalVars(fn *ir.Function) error {
 			w.write(" = {}")
 		}
 		w.write(";\n")
+		if w.isRayQueryType(local.Type) {
+			w.writeRayTrackers(localName)
+		}
 	}
 
 	// Emit oob locals for RZSW pointer bounds checks.

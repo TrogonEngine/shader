@@ -1,5 +1,7 @@
 package codegen
 
+import "strings"
+
 // reservedWords contains all MSL and C++ reserved words.
 // These identifiers must be escaped or renamed when generating MSL code.
 var reservedWords = map[string]struct{}{
@@ -384,8 +386,11 @@ var reservedWords = map[string]struct{}{
 
 // isReserved checks if an identifier is a reserved word.
 func isReserved(name string) bool {
-	_, ok := reservedWords[name]
-	return ok
+	if _, ok := reservedWords[name]; ok {
+		return true
+	}
+	return strings.HasPrefix(name, rayIntersectionHelper) ||
+		strings.HasPrefix(name, rayTrackerPrefix) || strings.HasPrefix(name, rayMaxPrefix)
 }
 
 // escapeName escapes a name if it's reserved, by adding an underscore suffix.
