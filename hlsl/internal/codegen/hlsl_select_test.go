@@ -15,7 +15,8 @@ import (
 // (back/hlsl/writer.rs:4622-4634), but dxc rejects a ternary whose condition is
 // a vector ("condition for short-circuiting ternary operator must be scalar"),
 // so a vector condition must become HLSL's component-wise select() intrinsic,
-// select(condition, accept, reject).
+// select(condition, accept, reject). fxc, the compiler of shader model 5, has
+// no such intrinsic ("Function "select" is not defined") and takes the ternary.
 func TestWriteSelectExpression_Forms(t *testing.T) {
 	module := &ir.Module{
 		Types: []ir.Type{
@@ -50,18 +51,28 @@ func TestWriteSelectExpression_Forms(t *testing.T) {
 
 	tests := []struct {
 		name string
+		sm   ShaderModel
 		expr ir.ExprSelect
 		want []string
 		deny []string
 	}{
 		{
 			name: "scalar condition stays a ternary",
+			sm:   ShaderModel6_0,
 			expr: ir.ExprSelect{Condition: 0, Accept: 1, Reject: 2},
 			want: []string{"(true ? 1.0 : 0.0)"},
 			deny: []string{"select("},
 		},
 		{
+			name: "vector condition in shader model 5.1 stays a ternary",
+			sm:   ShaderModel5_1,
+			expr: ir.ExprSelect{Condition: 5, Accept: 3, Reject: 4},
+			want: []string{"((float4(1.0, 1.0, 1.0, 1.0) < float4(0.0, 0.0, 0.0, 0.0)) ? float4(1.0, 1.0, 1.0, 1.0) : float4(0.0, 0.0, 0.0, 0.0))"},
+			deny: []string{"select("},
+		},
+		{
 			name: "vector condition uses the select intrinsic",
+			sm:   ShaderModel6_0,
 			expr: ir.ExprSelect{Condition: 5, Accept: 3, Reject: 4},
 			// HLSL 2021's select(condition, accept, reject): dxc checks the
 			// first operand as the condition (hlsl-specs proposal 0040).
@@ -73,6 +84,7 @@ func TestWriteSelectExpression_Forms(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newTestWriter(module, nil, nil)
+			w.options.ShaderModel = tt.sm
 			setCurrentFunction(t, w, fn)
 
 			if err := w.writeSelectExpression(tt.expr); err != nil {

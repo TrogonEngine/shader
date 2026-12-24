@@ -1561,9 +1561,10 @@ func (w *Writer) isIntOrFloatBinaryOp(e ir.ExprBinary) bool {
 // a C++ ternary, as Rust naga writes every select (back/hlsl/writer.rs
 // Expression::Select); a vector condition becomes HLSL's component-wise
 // select() intrinsic, because dxc rejects the ternary with "condition for
-// short-circuiting ternary operator must be scalar".
+// short-circuiting ternary operator must be scalar". Shader model 5 stays with
+// the ternary: fxc compiles it, component by component, and has no select().
 func (w *Writer) writeSelectExpression(e ir.ExprSelect) error {
-	if w.selectConditionIsVector(e.Condition) {
+	if w.options.ShaderModel >= ShaderModel6_0 && w.selectConditionIsVector(e.Condition) {
 		// HLSL 2021's select(condition, accept, reject) is component-wise and
 		// needs no short circuit (hlsl-specs proposal 0040: T select(bool, T,
 		// T); dxc lowers its first operand as the condition,

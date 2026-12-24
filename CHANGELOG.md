@@ -34,6 +34,10 @@ The following release notes describe upstream versions. TrogonEngine keeps its o
   skipping of a kind of geometry (`RAY_FLAG_CULL_BACK_FACING`, `RAY_FLAG_CULL_FRONT_FACING`, `RAY_FLAG_SKIP_TRIANGLES`,
   `RAY_FLAG_SKIP_AABBS`) have no effect on Metal, and `sbt_record_offset` is 0.
 
+- **HLSL: `select` with a vector condition compiles with FXC.** It was written as `select()`, which begins with DXC, so
+  Direct3D 12 refused such a shader in the default shader model 5.1. Shader model 5 has the ternary operator again,
+  which FXC applies to each component.
+
 - **SPIR-V: workgroup zeroing reuses an invocation id that comes in an input struct.** The writer declared a second
   variable for the same built-in, which Vulkan does not allow (VUID-StandaloneSpirv-OpEntryPoint-09658).
 
