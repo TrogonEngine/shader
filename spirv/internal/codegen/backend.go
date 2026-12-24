@@ -4008,76 +4008,7 @@ func (e *ExpressionEmitter) isNonUniformBindingArrayAccess(base, index ir.Expres
 		return false
 	}
 
-	// Check if the index expression is non-uniform.
-	// Rust uses full uniformity analysis (fun_info[index].uniformity.non_uniform_result).
-	// We use a simplified trace: an expression is non-uniform if it ultimately derives
-	// from a fragment/compute shader input (FunctionArgument).
-	return e.isNonUniformExpression(index)
-}
-
-// isNonUniformExpression returns true if the expression is non-uniform (varies across
-// invocations in the same subgroup). This is a simplified uniformity analysis:
-// - FunctionArgument in a fragment shader entry point -> non-uniform
-// - Constants, Literals -> uniform
-// - GlobalVariable (uniform/storage buffer) loads -> uniform
-// - Expressions derived from non-uniform sources -> non-uniform
-func (e *ExpressionEmitter) isNonUniformExpression(handle ir.ExpressionHandle) bool {
-	if int(handle) >= len(e.function.Expressions) {
-		return false
-	}
-	expr := e.function.Expressions[handle]
-	switch k := expr.Kind.(type) {
-	case ir.ExprFunctionArgument:
-		// Fragment shader inputs are non-uniform (vary per fragment).
-		// In Rust naga, these get non_uniform_result set during uniformity analysis.
-		if !e.isEntryPoint {
-			return false
-		}
-		ep := &e.backend.module.EntryPoints[e.epIdx]
-		return ep.Stage == ir.StageFragment || ep.Stage == ir.StageCompute
-	case ir.ExprAccess:
-		// Propagate non-uniformity from the index
-		return e.isNonUniformExpression(k.Index) || e.isNonUniformExpression(k.Base)
-	case ir.ExprAccessIndex:
-		// AccessIndex with constant index: non-uniformity comes from base only
-		return e.isNonUniformExpression(k.Base)
-	case ir.ExprLoad:
-		return e.isNonUniformExpression(k.Pointer)
-	case ir.ExprBinary:
-		return e.isNonUniformExpression(k.Left) || e.isNonUniformExpression(k.Right)
-	case ir.ExprUnary:
-		return e.isNonUniformExpression(k.Expr)
-	case ir.ExprAs:
-		return e.isNonUniformExpression(k.Expr)
-	case ir.ExprGlobalVariable:
-		// Global variables themselves are uniform (uniform/storage buffer)
-		return false
-	case ir.ExprLocalVariable:
-		// Local variables are conservatively uniform (they could be assigned non-uniform
-		// values, but tracking that requires full data-flow analysis). For the binding-arrays
-		// test case, the non-uniform index is used directly from a let-binding which goes
-		// through Load, not LocalVariable stores.
-		return false
-	case ir.Literal:
-		return false
-	case ir.ExprConstant:
-		return false
-	case ir.ExprZeroValue:
-		return false
-	case ir.ExprCompose:
-		for _, arg := range k.Components {
-			if e.isNonUniformExpression(arg) {
-				return true
-			}
-		}
-		return false
-	case ir.ExprSplat:
-		return e.isNonUniformExpression(k.Value)
-	default:
-		// Conservative: treat unknown expressions as potentially non-uniform
-		// This is safe (may produce extra decorations but never misses one)
-		return false
-	}
+	return irutil.NonUniform(e.backend.module, e.function, index)
 }
 
 // setCurrentBlock switches the instruction emission sink to a new block.

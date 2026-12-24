@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 The following release notes describe upstream versions. TrogonEngine keeps its own module path, dependency pins and Go requirement.
 
+## [Unreleased]
+
+### Fixed
+
+- **SPIR-V: an index into a binding array is marked `NonUniform` unless it is proven uniform.** The writer marked
+  only an index that came straight from a shader input. One that went through a variable, a call, `min` or a
+  read-write buffer had no mark, and a GPU could then read one texture for a whole group of pixels. SPIR-V and
+  HLSL now share one check (`irutil.NonUniform`).
+
 ## [0.22.10] - 2026-12-16
 
 ### Fixed
