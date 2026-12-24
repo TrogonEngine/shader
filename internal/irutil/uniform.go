@@ -2,7 +2,11 @@
 
 package irutil
 
-import "github.com/trogonengine/shader/ir"
+import (
+	"slices"
+
+	"github.com/trogonengine/shader/ir"
+)
 
 // NonUniform reports whether the value of an expression may differ between the
 // invocations of one draw or dispatch. A backend must mark such an index into
@@ -27,79 +31,69 @@ func nonUniform(module *ir.Module, fn *ir.Function, handle ir.ExpressionHandle, 
 
 	expr := fn.Expressions[handle]
 	switch e := expr.Kind.(type) {
-	case ir.Literal:
-		return false // Constants are uniform
-	case ir.ExprConstant:
-		return false // Constants are uniform
-	case ir.ExprOverride:
-		return false // Overrides are uniform
-	case ir.ExprZeroValue:
-		return false // Zero values are uniform
+	case ir.Literal, ir.ExprConstant, ir.ExprOverride, ir.ExprZeroValue:
+		return false
 	case ir.ExprSplat:
 		return nonUniform(module, fn, e.Value, depth+1)
 	case ir.ExprFunctionArgument:
-		// Function arguments are non-uniform unless they're specific per-workgroup builtins
-		if int(e.Index) < len(fn.Arguments) {
-			arg := &fn.Arguments[e.Index]
-			if arg.Binding != nil {
-				if bb, ok := (*arg.Binding).(ir.BuiltinBinding); ok {
-					switch bb.Builtin {
-					case ir.BuiltinWorkGroupID, ir.BuiltinNumWorkGroups:
-						return false
-					}
-				}
-			}
-		}
-		return true // Most function arguments are non-uniform (fragment inputs, etc.)
+		return nonUniformArgument(fn, e.Index)
 	case ir.ExprGlobalVariable:
-		if int(e.Variable) < len(module.GlobalVariables) {
-			gv := &module.GlobalVariables[e.Variable]
-			switch gv.Space {
-			case ir.SpaceUniform:
-				return false // Uniform data
-			case ir.SpaceWorkGroup:
-				return false // Workgroup memory is per-group (uniform within group)
-			case ir.SpaceHandle:
-				return false // Handle space (textures/samplers) is uniform
-			case ir.SpaceStorage:
-				if !gv.Access.Contains(ir.StorageAccessStore) {
-					return false // Read-only storage is uniform
-				}
-				return true // Read-write storage is non-uniform
-			default:
-				return true // Private, Function are non-uniform
-			}
-		}
-		return false
+		return nonUniformGlobal(module, e.Variable)
 	case ir.ExprLocalVariable:
 		return true // Local variables are non-uniform (could have been written with non-uniform data)
 	case ir.ExprLoad:
 		return nonUniform(module, fn, e.Pointer, depth+1)
 	case ir.ExprAccess:
-		// Non-uniform if either base or index is non-uniform
-		return nonUniform(module, fn, e.Base, depth+1) || nonUniform(module, fn, e.Index, depth+1)
+		return anyNonUniform(module, fn, depth, e.Base, e.Index)
 	case ir.ExprAccessIndex:
 		return nonUniform(module, fn, e.Base, depth+1)
 	case ir.ExprUnary:
 		return nonUniform(module, fn, e.Expr, depth+1)
 	case ir.ExprBinary:
-		return nonUniform(module, fn, e.Left, depth+1) || nonUniform(module, fn, e.Right, depth+1)
+		return anyNonUniform(module, fn, depth, e.Left, e.Right)
 	case ir.ExprSelect:
-		return nonUniform(module, fn, e.Condition, depth+1) ||
-			nonUniform(module, fn, e.Accept, depth+1) ||
-			nonUniform(module, fn, e.Reject, depth+1)
+		return anyNonUniform(module, fn, depth, e.Condition, e.Accept, e.Reject)
 	case ir.ExprAs:
 		return nonUniform(module, fn, e.Expr, depth+1)
 	case ir.ExprCompose:
-		for _, comp := range e.Components {
-			if nonUniform(module, fn, comp, depth+1) {
-				return true
-			}
-		}
-		return false
+		return anyNonUniform(module, fn, depth, e.Components...)
 	case ir.ExprSwizzle:
 		return nonUniform(module, fn, e.Vector, depth+1)
 	default:
 		return true // Conservative: unknown expressions are non-uniform
+	}
+}
+
+// anyNonUniform reports whether one of the parts of an expression at depth is
+// not uniform.
+func anyNonUniform(module *ir.Module, fn *ir.Function, depth int, parts ...ir.ExpressionHandle) bool {
+	return slices.ContainsFunc(parts, func(part ir.ExpressionHandle) bool {
+		return nonUniform(module, fn, part, depth+1)
+	})
+}
+
+// nonUniformArgument: arguments may differ, such as the inputs of a fragment,
+// unless they are built-ins with one value per workgroup.
+func nonUniformArgument(fn *ir.Function, index uint32) bool {
+	if int(index) >= len(fn.Arguments) || fn.Arguments[index].Binding == nil {
+		return true
+	}
+	bb, ok := (*fn.Arguments[index].Binding).(ir.BuiltinBinding)
+	return !ok || bb.Builtin != ir.BuiltinWorkGroupID && bb.Builtin != ir.BuiltinNumWorkGroups
+}
+
+func nonUniformGlobal(module *ir.Module, variable ir.GlobalVariableHandle) bool {
+	if int(variable) >= len(module.GlobalVariables) {
+		return false
+	}
+	switch gv := &module.GlobalVariables[variable]; gv.Space {
+	case ir.SpaceUniform, ir.SpaceHandle:
+		return false
+	case ir.SpaceWorkGroup:
+		return false // One value for the group
+	case ir.SpaceStorage:
+		return gv.Access.Contains(ir.StorageAccessStore) // Another invocation may write it
+	default:
+		return true // Private and function memory
 	}
 }

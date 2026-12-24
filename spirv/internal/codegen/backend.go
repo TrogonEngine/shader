@@ -133,6 +133,7 @@ type Backend struct {
 
 	// Track used extensions (to avoid duplicates)
 	usedExtensions map[string]bool
+	nonUniform     map[uint32]bool // ids with the NonUniform mark; nil until the first
 
 	// Cached void type ID (only one void type allowed in SPIR-V)
 	voidTypeID uint32
@@ -321,6 +322,7 @@ func (b *Backend) Reset() {
 	clear(b.matrixTypeIDs)
 	clear(b.usedCapabilities)
 	clear(b.usedExtensions)
+	clear(b.nonUniform)
 	clear(b.funcTypeIDs)
 	clear(b.wrappedStorageVars)
 	clear(b.blockDecoratedTypes)
@@ -636,6 +638,10 @@ func (b *Backend) decorateNonUniformBindingArrayAccess(id uint32) {
 	b.addCapability(spvenums.CapabilityShaderNonUniform)
 	b.addExtension("SPV_EXT_descriptor_indexing")
 	b.builder.AddDecorate(id, spvenums.DecorationNonUniform)
+	if b.nonUniform == nil {
+		b.nonUniform = make(map[uint32]bool)
+	}
+	b.nonUniform[id] = true
 }
 
 // emitDebugNames adds debug names for types, constants, globals, and functions.
@@ -3996,6 +4002,23 @@ type ExpressionEmitter struct {
 	// Ray query tracker variables: maps the expression handle of the ray_query
 	// local variable pointer to its tracker IDs (initialized_tracker u32 + t_max_tracker f32).
 	rayQueryTrackers map[ir.ExpressionHandle]rayQueryTrackerIDs
+}
+
+// combineSampledImage joins an image and a sampler. The result carries the
+// NonUniform mark of either, because it is the operand that the sampling
+// instruction reads the descriptors through (VUID-RuntimeSpirv-NonUniform-06274).
+func (e *ExpressionEmitter) combineSampledImage(typeID, imageID, samplerID uint32) uint32 {
+	id := e.backend.builder.AllocID()
+	ib := e.newIB()
+	ib.AddWord(typeID)
+	ib.AddWord(id)
+	ib.AddWord(imageID)
+	ib.AddWord(samplerID)
+	e.backend.builder.funcAppend(ib.Build(spvenums.OpSampledImage))
+	if e.backend.nonUniform[imageID] || e.backend.nonUniform[samplerID] {
+		e.backend.decorateNonUniformBindingArrayAccess(id)
+	}
+	return id
 }
 
 // deferredComplexStore represents a local variable whose init expression
@@ -8547,14 +8570,7 @@ func (e *ExpressionEmitter) emitImageSample(sample ir.ExprImageSample) (uint32, 
 	if err != nil {
 		return 0, err
 	}
-	sampledImageID := e.backend.builder.AllocID()
-
-	sampledImageBuilder := e.newIB()
-	sampledImageBuilder.AddWord(sampledImageTypeID)
-	sampledImageBuilder.AddWord(sampledImageID)
-	sampledImageBuilder.AddWord(imageID)
-	sampledImageBuilder.AddWord(samplerID)
-	e.backend.builder.funcAppend(sampledImageBuilder.Build(spvenums.OpSampledImage))
+	sampledImageID := e.combineSampledImage(sampledImageTypeID, imageID, samplerID)
 
 	// Handle gather operations (textureGather / textureGatherCompare)
 	if sample.Gather != nil {
@@ -9537,13 +9553,7 @@ func (e *ExpressionEmitter) emitImageQuery(query ir.ExprImageQuery) (uint32, err
 		if err != nil {
 			return 0, err
 		}
-		sampledImageID := e.backend.builder.AllocID()
-		sampledImageBuilder := e.newIB()
-		sampledImageBuilder.AddWord(sampledImageTypeID)
-		sampledImageBuilder.AddWord(sampledImageID)
-		sampledImageBuilder.AddWord(imageID)
-		sampledImageBuilder.AddWord(samplerID)
-		e.backend.builder.funcAppend(sampledImageBuilder.Build(spvenums.OpSampledImage))
+		sampledImageID := e.combineSampledImage(sampledImageTypeID, imageID, samplerID)
 
 		floatID, err := e.backend.emitScalarType(ir.ScalarType{Kind: ir.ScalarFloat, Width: 4})
 		if err != nil {
