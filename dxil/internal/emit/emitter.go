@@ -272,9 +272,6 @@ type Emitter struct {
 	// Wave ballot return type (struct {i32, i32, i32, i32}), lazily created.
 	waveBallotRetTy *module.Type
 
-	// Ray query handle map: expression handle → DXIL value ID for allocated ray query.
-	rayQueryHandles map[ir.ExpressionHandle]int
-
 	// currentEntryPoint is the entry point being emitted, used to scope
 	// shader-flag computation to the reachable call graph only. Mirrors
 	// DXC's ShaderFlags::CollectShaderFlags(Function*, ...) which is a

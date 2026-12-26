@@ -2439,6 +2439,12 @@ func readRustMSLConfigFrom(tomlPath string) (msl.Options, error) {
 				opts.SkipLoopBounding = strings.TrimSpace(parts[1]) != "true"
 			}
 		}
+		if strings.HasPrefix(trimmed, "ray_query_initialization_tracking") {
+			parts := strings.SplitN(trimmed, "=", 2)
+			if len(parts) == 2 {
+				opts.SkipRayQueryInitTracking = strings.TrimSpace(parts[1]) != "true"
+			}
+		}
 	}
 
 	// Parse [msl.per_entry_point_map.*] sections.

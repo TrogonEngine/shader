@@ -225,6 +225,14 @@ type Options struct {
 	// runtime checks' int_div_checks, on by default.
 	SkipIntDivChecks bool
 
+	// SkipRayQueryInitTracking leaves out the two variables every ray query
+	// gets to prevent misuse: by default rayQueryInitialize skips a ray that
+	// is not valid, and a query that was not initialized, is past its last
+	// candidate or is on one of the other kind does nothing. Rust naga's
+	// ray_query_initialization_tracking defaults to true, and wgpu-hal passes
+	// true.
+	SkipRayQueryInitTracking bool
+
 	// FakeMissingBindings writes a placeholder attribute, [[user(fake0)]],
 	// for a resource a non-nil PerEntryPointMap gives no slot, instead of
 	// failing. Rust naga's fake_missing_bindings defaults to true; wgpu-hal
@@ -439,6 +447,7 @@ func toCodegenOptions(o Options) codegen.Options {
 		ZeroInitializeWorkgroupMemory: o.ZeroInitializeWorkgroupMemory,
 		ForceLoopBounding:             !o.SkipLoopBounding,
 		SkipIntDivChecks:              o.SkipIntDivChecks,
+		SkipRayQueryInitTracking:      o.SkipRayQueryInitTracking,
 		FakeMissingBindings:           o.FakeMissingBindings,
 		AllowAndForcePointSize:        o.AllowAndForcePointSize,
 		VertexPullingTransform:        vertexPulling,

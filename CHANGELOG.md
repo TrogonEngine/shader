@@ -19,6 +19,21 @@ The following release notes describe upstream versions. TrogonEngine keeps its o
 
 ### Fixed
 
+- **DXIL: ray queries work.** The output of `ray-query.wgsl` did not pass DXC's validator, and a query that did pass
+  gave wrong members: a candidate's kind was D3D's value and not WGSL's, the rows and columns of the two matrices were
+  exchanged, and `sbt_record_offset` was always 0. A query now has one handle, made with the function's variables, so
+  it can be used after a branch or a loop. The committed members are read after a hit only and are zero without one,
+  and only the members a shader uses are read. An acceleration structure can be passed to a function. Checked with
+  DXC's validator, and run on an RTX 3070 Ti through vkd3d-proton.
+
+- **MSL: ray queries run.** They were written with `metal::raytracing::intersector`, whose result was there after
+  initialization, so `rayQueryProceed` always returned true and `while (rayQueryProceed(&q)) {}` never ended, and
+  confirming or generating a hit did nothing. They now use `metal::raytracing::intersection_query`, as Rust naga does,
+  with its checks of invalid rays and of misuse (`msl.Options.SkipRayQueryInitTracking` leaves them out). The output is
+  Rust naga's to the byte. We have not run it on a Mac. As in Rust naga, the culling of triangles by facing and the
+  skipping of a kind of geometry (`RAY_FLAG_CULL_BACK_FACING`, `RAY_FLAG_CULL_FRONT_FACING`, `RAY_FLAG_SKIP_TRIANGLES`,
+  `RAY_FLAG_SKIP_AABBS`) have no effect on Metal, and `sbt_record_offset` is 0.
+
 - **SPIR-V: workgroup zeroing reuses an invocation id that comes in an input struct.** The writer declared a second
   variable for the same built-in, which Vulkan does not allow (VUID-StandaloneSpirv-OpEntryPoint-09658).
 
