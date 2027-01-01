@@ -36,6 +36,8 @@
 package viewid
 
 import (
+	"slices"
+
 	"github.com/trogonengine/shader/internal/typifier"
 	"github.com/trogonengine/shader/ir"
 )
@@ -257,6 +259,27 @@ func Analyze(irMod *ir.Module, ep *ir.EntryPoint, types *typifier.Typifier, inpu
 	emitTaintResults(deps, outputs, state, inScalarToComp, outMaskDwords, outCompMaskDwords)
 
 	return deps
+}
+
+// Memo keeps the last result of Analyze. The dx.viewIdState metadata and the
+// PSV0 tables of an entry point describe the same signature, so the second of
+// them finds the answer of the first. The zero value is ready to use; it is
+// for one entry point of one Compile call.
+type Memo struct {
+	inputs, outputs []SigElement
+	deps            *Deps
+}
+
+// Analyze is the package's Analyze, run again only for other signature
+// elements than the call before. The result is shared: read it only.
+func (m *Memo) Analyze(irMod *ir.Module, ep *ir.EntryPoint, types *typifier.Typifier, inputs, outputs []SigElement) *Deps {
+	if m == nil {
+		return Analyze(irMod, ep, types, inputs, outputs)
+	}
+	if m.deps == nil || !slices.Equal(m.inputs, inputs) || !slices.Equal(m.outputs, outputs) {
+		*m = Memo{inputs: inputs, outputs: outputs, deps: Analyze(irMod, ep, types, inputs, outputs)}
+	}
+	return m.deps
 }
 
 // emitTaintResults writes the per-component taint propagation results

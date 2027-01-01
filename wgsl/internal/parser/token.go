@@ -245,9 +245,8 @@ type Token struct {
 
 // Span represents a source code location span.
 type Span struct {
-	Start  Position
-	End    Position
-	Source string // Source file name or identifier
+	Start Position
+	End   Position
 }
 
 // Position represents a position in source code.

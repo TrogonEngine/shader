@@ -439,7 +439,7 @@ var spvRoundTripKnownInvalid = map[string]string{
 // minParsed only rises as the frontend phases land; the recorded cases are
 // excluded from it.
 func TestSPVRoundTripCorpus(t *testing.T) {
-	const minParsed = 129
+	const minParsed = 128 // a module with a mesh stage needs more than the default version
 	knownInvalidSeen := map[string]bool{}
 	sources, err := filepath.Glob(filepath.Join(rustInputDir, "*.wgsl"))
 	if err != nil {

@@ -654,6 +654,10 @@ func (v *validator) validateGlobalVariables() {
 			// Rust: the type lacks CREATION_RESOLVED, which every address
 			// space but workgroup requires.
 			v.addError(fmt.Sprintf("Global variable [%d] '%s' is invalid: an array sized by an override is allowed only in the workgroup address space", i, gv.Name))
+		} else if gv.Space != ir.SpaceStorage && gv.Space != ir.SpaceHandle && v.containsRuntimeArray(gv.Type, 0) {
+			// Rust: the type lacks SIZED, which every address space of plain
+			// data but storage requires.
+			v.addError(fmt.Sprintf("Global variable [%d] '%s' is invalid: a runtime-sized array is allowed only in the storage address space", i, gv.Name))
 		} else if gv.Space == ir.SpaceImmediate && !v.immediateCompatible(gv.Type, 0) {
 			// Rust's GlobalVariableError::InvalidImmediateType text.
 			v.addError(fmt.Sprintf("Global variable [%d] '%s' is invalid: Type is not valid for use as a immediate data", i, gv.Name))
@@ -1878,6 +1882,25 @@ func (v *validator) containsPendingArray(h ir.TypeHandle, depth int) bool {
 	case ir.StructType:
 		for _, m := range t.Members {
 			if v.containsPendingArray(m.Type, depth+1) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// containsRuntimeArray reports a type that is, or holds, an array sized by
+// its buffer.
+func (v *validator) containsRuntimeArray(h ir.TypeHandle, depth int) bool {
+	if depth > maxTypeNesting || !v.isValidTypeHandle(h) {
+		return false
+	}
+	switch t := v.module.Types[h].Inner.(type) {
+	case ir.ArrayType:
+		return t.Size.IsRuntimeSized() || v.containsRuntimeArray(t.Base, depth+1)
+	case ir.StructType:
+		for _, m := range t.Members {
+			if v.containsRuntimeArray(m.Type, depth+1) {
 				return true
 			}
 		}

@@ -731,7 +731,6 @@ func TestSwitchWithLiveCasePreserved(t *testing.T) {
 // and control flow recursion.
 func TestStmtHasSideEffectsExhaustive(t *testing.T) {
 	fn := &ir.Function{}
-	localPtrs := buildLocalPtrMap(fn)
 
 	tests := []struct {
 		name       string
@@ -778,7 +777,7 @@ func TestStmtHasSideEffectsExhaustive(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := stmtHasSideEffects(tt.stmt, localPtrs, fn)
+			got := stmtHasSideEffects(tt.stmt, fn)
 			if got != tt.hasSideEff {
 				t.Errorf("stmtHasSideEffects = %v, want %v", got, tt.hasSideEff)
 			}

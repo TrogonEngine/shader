@@ -415,7 +415,7 @@ Sections (strict ordering per spec):
 - **Integer Dot Product:** Manual expansion (extract + IMul + IAdd) when OpDot is not available for integer vectors
 - **Matrix Add/Sub:** Column-wise decomposition (SPIR-V FAdd/FSub don't support matrix types)
 - **Integer Vec×Scalar:** Scalar splatting before OpIMul (SPIR-V requires matching types)
-- **Mesh Shaders:** MeshEXT/TaskEXT execution models with SPV_EXT_mesh_shader extension
+- **Mesh Shaders:** task and mesh entry points through SPV_EXT_mesh_shader (SPIR-V 1.4 and later). The shader's body is a function of its own; a wrapper calls it, waits for the workgroup, and copies the vertices and primitives from workgroup memory to the outputs, each invocation a share of them
 - **Pipeline Overrides:** resolved before the backend by `naga.ProcessOverrides`, as in Rust naga; a module that still uses overrides is rejected with `ir.ErrUnresolvedOverride`
 - **Image Atomics:** OpImageTexelPointer + standard atomic ops on texel pointers
 - **Pack/Unpack 4×8-bit:** Shift+mask polyfill for pack4xI8/U8 and unpack4xI8/U8
@@ -498,7 +498,7 @@ and eliminates redundant type definitions across all backends.
 
 | Category | Count | Approach |
 |----------|-------|----------|
-| **SPIR-V Validation** | 196/201 | spirv-val on every snapshot shader, also in the Vulkan environment of each SPIR-V version; the 5 others do not compile yet (cooperative matrix ×2, debugPrintf, a mesh shader, ray-tracing pipelines) |
+| **SPIR-V Validation** | 197/201 | spirv-val on every snapshot shader, also in the Vulkan environment of each SPIR-V version; the 4 others do not compile yet (cooperative matrix ×2, debugPrintf, ray-tracing pipelines) |
 | **Rust Reference** | 0 unexplained diffs | Exact output match with Rust naga: SPIR-V 102, MSL 63, GLSL 94, HLSL 62 shaders; every other difference is recorded with its reason |
 | **Validator corpus** | every shader | The Rust and own corpora, gg's production shaders, gfx-rs's ray query examples and the readback corpus validate; invalid inputs are rejected with Rust's texts |
 | **Determinism** | every shader × backend | Each backend compiles every corpus and gg shader several times to the same bytes |

@@ -21,10 +21,6 @@ type promotionContext struct {
 	mod  *ir.Module
 	fn   *ir.Function
 	uses []localUseInfo
-	// localPtrs maps every ExprLocalVariable handle to its variable
-	// index — same map computed by classifyLocals, kept for the
-	// rewrite walk to identify load/store targets.
-	localPtrs localPtr
 }
 
 // promoteBlocks walks every Block in fn.Body recursively and
@@ -136,7 +132,7 @@ func dropLoopCarried(ctx *promotionContext, blk []ir.Statement, candidates map[u
 	for i := range blk {
 		switch sk := blk[i].Kind.(type) {
 		case ir.StmtStore:
-			if v, ok := ctx.localPtrs[sk.Pointer]; ok {
+			if v, ok := localVarOf(ctx.fn, sk.Pointer); ok {
 				seen[v] = true
 			}
 		case ir.StmtEmit:
@@ -164,7 +160,7 @@ func countLocalUses(ctx *promotionContext, blk *[]ir.Statement) (stores, loads m
 	for i := range *blk {
 		switch sk := (*blk)[i].Kind.(type) {
 		case ir.StmtStore:
-			if v, ok := ctx.localPtrs[sk.Pointer]; ok {
+			if v, ok := localVarOf(ctx.fn, sk.Pointer); ok {
 				if ctx.uses[v].promotable {
 					stores[v]++
 				}
@@ -192,7 +188,7 @@ func loadHandleVar(ctx *promotionContext, h ir.ExpressionHandle) (uint32, bool) 
 	if !isLoad {
 		return 0, false
 	}
-	v, ok := ctx.localPtrs[load.Pointer]
+	v, ok := localVarOf(ctx.fn, load.Pointer)
 	if !ok {
 		return 0, false
 	}
@@ -259,7 +255,7 @@ func rewriteBlock(ctx *promotionContext, blk *[]ir.Statement, candidates map[uin
 	for i := range *blk {
 		switch sk := (*blk)[i].Kind.(type) {
 		case ir.StmtStore:
-			if v, ok := ctx.localPtrs[sk.Pointer]; ok {
+			if v, ok := localVarOf(ctx.fn, sk.Pointer); ok {
 				if _, isCand := candidates[v]; isCand {
 					currentValue[v] = sk.Value
 					// Drop this statement (do not append to keep).

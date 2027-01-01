@@ -438,6 +438,24 @@ func (w *Writer) getIRNamedExpression(handle ir.ExpressionHandle) (string, bool)
 	return name, ok
 }
 
+// resetNeedBake sizes needBakeExpression for a function of n expressions,
+// all unmarked, reusing its backing array.
+func (w *Writer) resetNeedBake(n int) {
+	if cap(w.needBakeExpression) < n {
+		w.needBakeExpression = make([]bool, n)
+		return
+	}
+	w.needBakeExpression = w.needBakeExpression[:n]
+	clear(w.needBakeExpression)
+}
+
+// markNeedBake marks the expression for baking.
+func (w *Writer) markNeedBake(h ir.ExpressionHandle) {
+	if int(h) < len(w.needBakeExpression) {
+		w.needBakeExpression[h] = true
+	}
+}
+
 // collectNeedBakeExpressions scans the function body for expressions that need
 // to be baked (assigned to temporaries). Matches Rust naga's
 // collect_needs_bake_expressions pass which uses ref_count + bake_ref_count.
@@ -452,7 +470,8 @@ func (w *Writer) collectNeedBakeExpressions(fn *ir.Function) {
 	refCounts := make([]int, len(fn.Expressions))
 	for i := range fn.Expressions {
 		expr := &fn.Expressions[i]
-		for _, ref := range exprRefs(expr.Kind) {
+		w.exprRefsBuf = appendExprRefs(w.exprRefsBuf[:0], expr.Kind)
+		for _, ref := range w.exprRefsBuf {
 			if int(ref) < len(refCounts) {
 				refCounts[ref]++
 			}
@@ -467,7 +486,7 @@ func (w *Writer) collectNeedBakeExpressions(fn *ir.Function) {
 
 		minRefCount := exprBakeRefCount(expr.Kind)
 		if minRefCount <= refCounts[i] {
-			w.needBakeExpression[handle] = struct{}{}
+			w.markNeedBake(handle)
 		}
 
 		// Math functions whose expansion reads an argument several times bake
@@ -478,30 +497,30 @@ func (w *Writer) collectNeedBakeExpressions(fn *ir.Function) {
 			switch mathExpr.Fun {
 			case ir.MathDot4I8Packed, ir.MathDot4U8Packed:
 				if !w.isLiteralExpression(fn, mathExpr.Arg) {
-					w.needBakeExpression[mathExpr.Arg] = struct{}{}
+					w.markNeedBake(mathExpr.Arg)
 				}
 				if mathExpr.Arg1 != nil {
 					if !w.isLiteralExpression(fn, *mathExpr.Arg1) {
-						w.needBakeExpression[*mathExpr.Arg1] = struct{}{}
+						w.markNeedBake(*mathExpr.Arg1)
 					}
 				}
 			case ir.MathFirstLeadingBit:
-				w.needBakeExpression[mathExpr.Arg] = struct{}{}
+				w.markNeedBake(mathExpr.Arg)
 			case ir.MathPack4xI8, ir.MathPack4xU8, ir.MathPack4xI8Clamp, ir.MathPack4xU8Clamp,
 				ir.MathUnpack4xI8, ir.MathUnpack4xU8:
 				// The polyfill below MSL 2.1 reads the argument four times.
 				if w.options.LangVersion.Less(Version2_1) {
-					w.needBakeExpression[mathExpr.Arg] = struct{}{}
+					w.markNeedBake(mathExpr.Arg)
 				}
 			case ir.MathExtractBits:
 				// Only the offset is read twice.
 				if mathExpr.Arg1 != nil {
-					w.needBakeExpression[*mathExpr.Arg1] = struct{}{}
+					w.markNeedBake(*mathExpr.Arg1)
 				}
 			case ir.MathInsertBits:
 				// Only the offset is read twice.
 				if mathExpr.Arg2 != nil {
-					w.needBakeExpression[*mathExpr.Arg2] = struct{}{}
+					w.markNeedBake(*mathExpr.Arg2)
 				}
 			case ir.MathSign:
 				// Metal's sign takes floats only; the integer one is written
@@ -514,7 +533,7 @@ func (w *Writer) collectNeedBakeExpressions(fn *ir.Function) {
 					sint = inner.Scalar.Kind == ir.ScalarSint
 				}
 				if sint {
-					w.needBakeExpression[mathExpr.Arg] = struct{}{}
+					w.markNeedBake(mathExpr.Arg)
 				}
 			}
 		}
@@ -534,9 +553,10 @@ func exprBakeRefCount(kind ir.ExpressionKind) int {
 	}
 }
 
-// exprRefs returns all expression handles referenced by an expression kind.
-func exprRefs(kind ir.ExpressionKind) []ir.ExpressionHandle {
-	var refs []ir.ExpressionHandle
+// appendExprRefs appends to refs every expression handle the expression
+// kind references and returns the extended slice; the caller passes a
+// reused buffer so that the scan allocates nothing per expression.
+func appendExprRefs(refs []ir.ExpressionHandle, kind ir.ExpressionKind) []ir.ExpressionHandle {
 	switch k := kind.(type) {
 	case ir.ExprAccess:
 		refs = append(refs, k.Base, k.Index)
@@ -768,7 +788,7 @@ func (w *Writer) shouldBakeExpression(handle ir.ExpressionHandle) bool {
 	}
 
 	// Check if explicitly marked for baking
-	if _, ok := w.needBakeExpression[handle]; ok {
+	if int(handle) < len(w.needBakeExpression) && w.needBakeExpression[handle] {
 		return true
 	}
 
@@ -1110,7 +1130,7 @@ func (w *Writer) writeEntryPointOutputReturn(value ir.ExpressionHandle) (bool, e
 				if j != 0 {
 					w.write(", ")
 				}
-				w.write("%s.%s.inner[%d]", tmpName, memberName, j)
+				w.write("%s.%s.inner[%d]%s", tmpName, memberName, j, w.elementSuffix(member.Type))
 			}
 			w.write("}")
 			continue
@@ -1871,161 +1891,6 @@ func (w *Writer) writeWorkGroupUniformLoad(load ir.StmtWorkGroupUniformLoad) err
 
 	// Second barrier
 	w.WriteLine("%sthreadgroup_barrier(%smem_flags::mem_threadgroup);", Namespace, Namespace)
-	return nil
-}
-
-// writeRayQuery writes a ray query statement.
-func (w *Writer) writeRayQuery(rayQuery ir.StmtRayQuery) error {
-	switch f := rayQuery.Fun.(type) {
-	case ir.RayQueryInitialize:
-		return w.writeRayQueryInit(rayQuery.Query, f)
-
-	case ir.RayQueryProceed:
-		// bool _eN = query.ready;
-		tempName := fmt.Sprintf("_e%d", f.Result)
-		w.namedExpressions[f.Result] = tempName
-		w.WriteIndent()
-		w.write("bool %s = ", tempName)
-		if err := w.writeExpression(rayQuery.Query); err != nil {
-			return err
-		}
-		w.write(".ready;\n")
-
-	case ir.RayQueryTerminate:
-		// RAY_QUERY_MODERN_SUPPORT=false: just set ready = false
-		w.WriteIndent()
-		if err := w.writeExpression(rayQuery.Query); err != nil {
-			return err
-		}
-		w.write(".ready = false;\n")
-
-	case ir.RayQueryGenerateIntersection:
-		// RAY_QUERY_MODERN_SUPPORT=false: not supported, skip
-		_ = f
-
-	case ir.RayQueryConfirmIntersection:
-		// RAY_QUERY_MODERN_SUPPORT=false: not supported, skip
-
-	default:
-		return unsupported.Errorf("unsupported ray query function: %T", rayQuery.Fun)
-	}
-	return nil
-}
-
-// writeRayQueryInit writes the RayQuery Initialize statement.
-// Matches Rust naga MSL backend: sets intersector properties, calls intersect, sets ready=true.
-func (w *Writer) writeRayQueryInit(query ir.ExpressionHandle, f ir.RayQueryInitialize) error {
-	const rtNs = "metal::raytracing"
-	// Ensure the descriptor is baked as a local variable before use.
-	// In Rust naga, the descriptor Compose is always in an Emit range
-	// before the RayQuery Init statement. Our IR may emit it after.
-	// The descriptor is used 7+ times in the expanded MSL, so it must be a local.
-	if _, alreadyBaked := w.namedExpressions[f.Descriptor]; !alreadyBaked {
-		name := fmt.Sprintf("_e%d", f.Descriptor)
-		// Resolve the descriptor type
-		typeName := ""
-		if w.currentFunction != nil && int(f.Descriptor) < len(w.currentFunction.Expressions) {
-			if compose, ok := w.currentFunction.Expressions[f.Descriptor].Kind.(ir.ExprCompose); ok {
-				typeName = w.writeTypeName(compose.Type, StorageAccess(0))
-			}
-		}
-		if typeName == "" {
-			if res := w.exprType(f.Descriptor); res.Handle != nil {
-				typeName = w.writeTypeName(*res.Handle, StorageAccess(0))
-			}
-		}
-		if typeName != "" {
-			w.namedExpressions[f.Descriptor] = name
-			w.WriteIndent()
-			w.write("%s %s = ", typeName, name)
-			if err := w.writeExpressionInline(f.Descriptor); err != nil {
-				return err
-			}
-			w.write(";\n")
-		}
-	}
-	// assume_geometry_type(triangle)
-	w.WriteIndent()
-	if err := w.writeExpression(query); err != nil {
-		return err
-	}
-	w.write(".intersector.assume_geometry_type(%s::geometry_type::triangle);\n", rtNs)
-	// set_opacity_cull_mode: CULL_OPAQUE=64, CULL_NO_OPAQUE=128
-	w.WriteIndent()
-	if err := w.writeExpression(query); err != nil {
-		return err
-	}
-	w.write(".intersector.set_opacity_cull_mode((")
-	if err := w.writeExpression(f.Descriptor); err != nil {
-		return err
-	}
-	w.write(".flags & 64) != 0 ? %s::opacity_cull_mode::opaque : (", rtNs)
-	if err := w.writeExpression(f.Descriptor); err != nil {
-		return err
-	}
-	w.write(".flags & 128) != 0 ? %s::opacity_cull_mode::non_opaque : %s::opacity_cull_mode::none);\n", rtNs, rtNs)
-	// force_opacity: OPAQUE=1, NO_OPAQUE=2
-	w.WriteIndent()
-	if err := w.writeExpression(query); err != nil {
-		return err
-	}
-	w.write(".intersector.force_opacity((")
-	if err := w.writeExpression(f.Descriptor); err != nil {
-		return err
-	}
-	w.write(".flags & 1) != 0 ? %s::forced_opacity::opaque : (", rtNs)
-	if err := w.writeExpression(f.Descriptor); err != nil {
-		return err
-	}
-	w.write(".flags & 2) != 0 ? %s::forced_opacity::non_opaque : %s::forced_opacity::none);\n", rtNs, rtNs)
-	// accept_any_intersection: TERMINATE_ON_FIRST_HIT=4
-	w.WriteIndent()
-	if err := w.writeExpression(query); err != nil {
-		return err
-	}
-	w.write(".intersector.accept_any_intersection((")
-	if err := w.writeExpression(f.Descriptor); err != nil {
-		return err
-	}
-	w.write(".flags & 4) != 0);\n")
-	// intersection = intersector.intersect(ray(...), acs, cull_mask);    query.ready = true;
-	w.WriteIndent()
-	if err := w.writeExpression(query); err != nil {
-		return err
-	}
-	w.write(".intersection = ")
-	if err := w.writeExpression(query); err != nil {
-		return err
-	}
-	w.write(".intersector.intersect(%s::ray(", rtNs)
-	if err := w.writeExpression(f.Descriptor); err != nil {
-		return err
-	}
-	w.write(".origin, ")
-	if err := w.writeExpression(f.Descriptor); err != nil {
-		return err
-	}
-	w.write(".dir, ")
-	if err := w.writeExpression(f.Descriptor); err != nil {
-		return err
-	}
-	w.write(".tmin, ")
-	if err := w.writeExpression(f.Descriptor); err != nil {
-		return err
-	}
-	w.write(".tmax), ")
-	if err := w.writeExpression(f.AccelerationStructure); err != nil {
-		return err
-	}
-	w.write(", ")
-	if err := w.writeExpression(f.Descriptor); err != nil {
-		return err
-	}
-	w.write(".cull_mask);    ")
-	if err := w.writeExpression(query); err != nil {
-		return err
-	}
-	w.write(".ready = true;\n")
 	return nil
 }
 

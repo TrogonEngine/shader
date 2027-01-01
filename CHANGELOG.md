@@ -5,6 +5,112 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+The following release notes describe upstream versions. TrogonEngine keeps its own module path, dependency pins and Go requirement.
+
+## [Unreleased]
+
+### Added
+
+- **SPIR-V: task and mesh entry points.** They were left out of the module without an error. They are now written with
+  SPV_EXT_mesh_shader, from SPIR-V 1.4 on; an older version is a `backend.VersionError`. `@per_primitive` inputs of a
+  fragment shader are written too. The vertex and primitive counts are held to the arrays' sizes and the primitive
+  indices to the vertex count, and `spirv.Options.TaskDispatchLimits` turns a mesh dispatch past the device's limits
+  into an empty one.
+
+### Fixed
+
+- **DXIL: ray queries work.** The output of `ray-query.wgsl` did not pass DXC's validator, and a query that did pass
+  gave wrong members: a candidate's kind was D3D's value and not WGSL's, the rows and columns of the two matrices were
+  exchanged, and `sbt_record_offset` was always 0. A query now has one handle, made with the function's variables, so
+  it can be used after a branch or a loop. The committed members are read after a hit only and are zero without one,
+  and only the members a shader uses are read. An acceleration structure can be passed to a function. Checked with
+  DXC's validator, and run on an RTX 3070 Ti through vkd3d-proton.
+
+- **MSL: ray queries run.** They were written with `metal::raytracing::intersector`, whose result was there after
+  initialization, so `rayQueryProceed` always returned true and `while (rayQueryProceed(&q)) {}` never ended, and
+  confirming or generating a hit did nothing. They now use `metal::raytracing::intersection_query`, as Rust naga does,
+  with its checks of invalid rays and of misuse (`msl.Options.SkipRayQueryInitTracking` leaves them out). The output is
+  Rust naga's to the byte. We have not run it on a Mac. As in Rust naga, the culling of triangles by facing and the
+  skipping of a kind of geometry (`RAY_FLAG_CULL_BACK_FACING`, `RAY_FLAG_CULL_FRONT_FACING`, `RAY_FLAG_SKIP_TRIANGLES`,
+  `RAY_FLAG_SKIP_AABBS`) have no effect on Metal, and `sbt_record_offset` is 0.
+
+- **SPIR-V: workgroup zeroing reuses an invocation id that comes in an input struct.** The writer declared a second
+  variable for the same built-in, which Vulkan does not allow (VUID-StandaloneSpirv-OpEntryPoint-09658).
+
+- **SPIR-V: an index into a binding array is marked `NonUniform` unless it is proven uniform.** The writer marked
+  only an index that came straight from a shader input. One that went through a variable, a call, `min` or a
+  read-write buffer had no mark, and a GPU could then read one texture for a whole group of pixels. SPIR-V and
+  HLSL now share one check (`irutil.NonUniform`).
+
+## [0.22.10] - 2026-12-16
+
+### Fixed
+
+- **MSL: an entry point takes only the globals it names or refers to** (#291, by @samyfodil). The MSL writer took a
+  global as used by a function whenever the function's expression arena held an `Expression::GlobalVariable` for
+  it, whether anything referred to that expression or not. The SPIR-V frontend gives every function one for every
+  global, so each entry point of a module from `spirv.Parse` took every resource of the module as an argument, and
+  a binding map that holds a resource only for the stages it is visible to failed with "resource binding missing
+  from the binding map". The writer now follows Rust naga's analyzer (`irutil.UsedGlobals`): a global counts when an
+  expression, statement, local initializer or name uses it, and a chain's use propagates down every link; an
+  access chain that is only a base reference is no use.
+
+- **MSL: scalar `distance` and `length` are written as `metal::abs`** (#290, by @samyfodil). MSL has vector
+  overloads only for `metal::distance` and `metal::length`, so a scalar call made Metal reject the shader ("call to
+  'distance' is ambiguous"). Scalar arguments are now written as `metal::abs(a - b)` and `metal::abs(a)`, as Rust
+  naga writes them; binary and ternary operands go through the non-scoped path so their parentheses stay, and
+  vectors keep the builtins.
+
+- **MSL: fixed-size array elements are padded out to the array's stride** (#292, by @samyfodil). std140 gives
+  `float` and `vec2` arrays in a uniform block a stride of 16, and the IR carries it; the writer declared them
+  `float inner[N]`, so Metal packed the elements 4 or 8 bytes apart while the struct's offsets and padding assumed
+  16, and every element past the first and every member after the array was read from the wrong bytes. An array
+  whose stride exceeds its element's Metal size now wraps each element in `struct { T value; char _pad[n]; }` and
+  accesses it through `.value`; arrays whose stride is the element's size, `vec3` arrays among them, are unchanged.
+  `declarations.frag`'s MSL now differs from the pinned Rust naga's, which has the bug, and is recorded as an
+  intentional deviation.
+
+- **SPIR-V: `GLSL.std.450` S/U instructions read their operands with the instruction's signedness** (#293, by
+  @samyfodil). `SAbs`, `SSign`, `SMin`, `SMax` and `SClamp` compare as signed, and `UMin`, `UMax` and `UClamp` as
+  unsigned, whatever the signedness of the operand and result types, which SPIR-V lets differ; the frontend mapped
+  them to `Math` over the operands as they were, so a `UMin` of an `i32` and a `u32` became `Min(i32, u32)`, which
+  Metal rejects as `metal::min(int, uint)`, and a signed compare of unsigned values gave the wrong answer. Operands
+  whose signedness differs from the instruction's are bitcast to it, and the result is bitcast back when the result
+  type differs. This includes `FindSMsb` (signed) and `FindUMsb` (unsigned), which map to `FirstLeadingBit`:
+  `FindUMsb` of an `i32` `-2` took the signed path and gave 0, not 31.
+
+### Changed
+
+- **The Go-version statement is uniform and checked in CI.** `go.mod` is the single source of truth (`go 1.27.0`),
+  the README carries one `**Requirements:** Go 1.27 or newer` line, and its static Go badge and second requirement
+  line are removed. CI runs the test matrix on the `stable` alias, a `test-minimum` job on the `go.mod` floor, and
+  a `readme-parity` job that fails when the two disagree or another Go-version claim appears.
+
+## [0.22.9] - 2026-12-14
+
+### Changed
+
+- **The minimum Go version is 1.27** (card CHORE-GO-VERSION-001). `go.mod`, the CI matrix and the README
+  requirement move off Go 1.25, which left support when 1.27 shipped and gets no security fixes. Go 1.26's
+  support ends around February 2027, so one supported version keeps the test matrix honest; the toolchain the
+  planned Go Native SIMD backend needs is the motivation, not a code necessity, since its scalar fallback
+  builds without the experiment. A consumer on an older toolchain gets the newer one through Go's automatic
+  toolchain switching (`GOTOOLCHAIN=auto`, the default), or needs Go 1.27 installed.
+
+### Performance
+
+- **HLSL: the namer shares the reserved keyword maps and counts expression references in a slice** (#282, by
+  @cssbruno). `newNamer` copied the 564 reserved keywords into fresh maps on every compile; the namer now
+  points at the shared read-only maps, and `updateExpressionsToBake` counts references in a list indexed by
+  handle. The HLSL output is unchanged; `*Emit` benchmarks: B/op −66% to −91%, allocs/op −5% to −19%, sec/op
+  geomean −74% (about 3.9× faster).
+
+- **SPIR-V: expression reference counts are kept in slices indexed by expression handle** (#284, by
+  @cssbruno). `accessUses` and `exprRefCount` move from maps to slices sized to the function's expressions,
+  written through guarded helpers; the emitted SPIR-V is identical on the whole corpus (196 binaries, the same
+  five compile errors) and `spirv-val` results are unchanged. Benchmarks: B/op −0.6% to −2.2%, allocs/op −1.0%
+  to −3.4%.
+
 ## [0.22.8] - 2026-12-07
 
 ### Fixed

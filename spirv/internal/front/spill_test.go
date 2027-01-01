@@ -22,7 +22,7 @@ func spillFixture() (*parser, *functionState) {
 	p := newParser(nil, Options{})
 	p.module = &ir.Module{Types: []ir.Type{{Inner: ir.ScalarType{Kind: ir.ScalarSint, Width: 4}}}}
 	p.lookupType[3] = lookupType{handle: 0}
-	p.lookupExpression = make(map[uint32]lookupExpression)
+	p.lookupExpression.reset()
 	fs := &functionState{
 		fn:           &ir.Function{},
 		blocks:       map[uint32]ir.Block{10: nil, 20: nil, 30: nil},
@@ -41,7 +41,7 @@ func spillFixture() (*parser, *functionState) {
 // `blockID`, and records it.
 func defineValue(p *parser, fs *functionState, id, blockID uint32) ir.ExpressionHandle {
 	handle := appendExpression(fs.fn, ir.Literal{Value: ir.LiteralI32(int32(id))})
-	p.lookupExpression[id] = lookupExpression{handle: handle, typeID: 3, blockID: blockID}
+	p.lookupExpression.set(id, lookupExpression{handle: handle, typeID: 3, blockID: blockID})
 	return handle
 }
 
@@ -72,7 +72,7 @@ func TestGetExprHandleInScope(t *testing.T) {
 	var block ir.Block
 	// Used in body 3, nested in body 1 where it is defined: the expression
 	// itself is in scope.
-	got, err := p.getExprHandle(100, p.lookupExpression[100], fs, &consumer, &block, 3)
+	got, err := p.getExprHandle(100, lookupOf(p, 100), fs, &consumer, &block, 3)
 	if err != nil {
 		t.Fatalf("getExprHandle: %v", err)
 	}
@@ -95,7 +95,7 @@ func TestGetExprHandleSpillsOutOfScope(t *testing.T) {
 	var block ir.Block
 
 	// Used in body 2, a sibling of body 1: out of scope, so it is spilled.
-	load, err := p.getExprHandle(100, p.lookupExpression[100], fs, &consumer, &block, 2)
+	load, err := p.getExprHandle(100, lookupOf(p, 100), fs, &consumer, &block, 2)
 	if err != nil {
 		t.Fatalf("getExprHandle: %v", err)
 	}
@@ -146,7 +146,7 @@ func TestGetExprHandleSpillsOutOfScope(t *testing.T) {
 func TestGetExprHandleUnknownType(t *testing.T) {
 	p, fs := spillFixture()
 	defineValue(p, fs, 100, 10)
-	lookup := p.lookupExpression[100]
+	lookup := lookupOf(p, 100)
 	lookup.typeID = 99
 	var consumer emitter
 	var block ir.Block
@@ -242,9 +242,9 @@ func TestAppendPhiStoresErrors(t *testing.T) {
 	t.Run("spill of an untyped source", func(t *testing.T) {
 		p, fs := spillFixture()
 		defineValue(p, fs, 200, 20)
-		lookup := p.lookupExpression[200]
+		lookup := lookupOf(p, 200)
 		lookup.typeID = 98
-		p.lookupExpression[200] = lookup
+		p.lookupExpression.set(200, lookup)
 		fs.phis = []phiExpression{{expressions: []phiSource{{id: 200, blockID: 10}}}}
 		if err := p.appendPhiStores(fs); err == nil || err.Error() != "invalid id %98" {
 			t.Errorf("error = %v, want invalid id %%98", err)
@@ -275,4 +275,10 @@ func TestAppendPhiStoresErrors(t *testing.T) {
 				len(fs.blocks[20]), len(fs.blocks[77]))
 		}
 	})
+}
+
+// lookupOf is the table entry of an id, the zero entry when it has none.
+func lookupOf(p *parser, id uint32) lookupExpression {
+	lookup, _ := p.lookupExpression.get(id)
+	return lookup
 }

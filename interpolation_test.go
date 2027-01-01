@@ -551,8 +551,19 @@ func TestPerPrimitive(t *testing.T) {
 	if !strings.Contains(code, " : LOC0 : primitive;") {
 		t.Errorf("HLSL lacks the primitive qualifier:\n%s", code)
 	}
+	// SPIR-V writes the mark from 1.4 on, the first version with mesh shaders.
+	var version *backend.VersionError
+	if _, err := spirvBinary(module, spirv.Options{}); !errors.As(err, &version) {
+		t.Errorf("SPIR-V 1.0: error %v, want a VersionError", err)
+	}
+	words, err := spirvBinary(module, spirv.Options{Version: spirv.Version1_4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasDecoration(words, 5271) { // PerPrimitiveEXT
+		t.Error("SPIR-V lacks the PerPrimitiveEXT decoration")
+	}
 	for name, compile := range map[string]func() error{
-		"spirv": func() error { _, err := spirvBinary(module, spirv.Options{}); return err },
 		// At MSL 3.0: below it Rust's uses_mesh_shaders, which counts a
 		// per_primitive location, refuses the version first.
 		"msl": func() error { _, _, err := msl.Compile(module, msl.Options{LangVersion: msl.Version3_0}); return err },
@@ -572,4 +583,22 @@ func TestPerPrimitive(t *testing.T) {
 			t.Errorf("%s: error %v, want ErrUnsupported naming %s", name, err, want)
 		}
 	}
+}
+
+// hasDecoration reports whether a SPIR-V module decorates any variable or
+// value with d.
+func hasDecoration(module []byte, d uint32) bool {
+	const opDecorate, header = 71, 20
+	for at := header; at+4 <= len(module); {
+		word := binary.LittleEndian.Uint32(module[at:])
+		size := int(word>>16) * 4
+		if size == 0 || at+size > len(module) {
+			return false
+		}
+		if word&0xffff == opDecorate && size >= 12 && binary.LittleEndian.Uint32(module[at+8:]) == d {
+			return true
+		}
+		at += size
+	}
+	return false
 }

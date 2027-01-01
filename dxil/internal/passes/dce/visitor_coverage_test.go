@@ -50,7 +50,7 @@ func TestMarkStmtRootsEveryKind(t *testing.T) {
 					})
 				}
 				got := visited{}
-				markStmtRoots(nil, &ir.Function{}, k, map[ir.ExpressionHandle]uint32{}, got.add)
+				markStmtRoots(nil, &ir.Function{}, k, got.add)
 				expectHandles(t, "markStmtRoots", want, got)
 			}
 		})
@@ -84,7 +84,7 @@ func TestStmtHasSideEffectsEveryKind(t *testing.T) {
 			}
 			for variant := 0; variant < b.variants(t, kind); variant++ {
 				k := b.build(t, kind, variant).(ir.StatementKind)
-				got := stmtHasSideEffects(ir.Statement{Kind: k}, map[ir.ExpressionHandle]uint32{}, &ir.Function{})
+				got := stmtHasSideEffects(ir.Statement{Kind: k}, &ir.Function{})
 				if got != want {
 					t.Errorf("stmtHasSideEffects(%#v) = %v, want %v", k, got, want)
 				}
@@ -98,12 +98,11 @@ func TestStmtHasSideEffectsEveryKind(t *testing.T) {
 		LocalVars:   []ir.LocalVariable{{Name: "x"}},
 		Expressions: []ir.Expression{{Kind: ir.ExprLocalVariable{Variable: 0}}},
 	}
-	localPtrs := map[ir.ExpressionHandle]uint32{lv: 0}
 	for _, k := range []ir.StatementKind{
 		ir.StmtIf{}, ir.StmtSwitch{Cases: []ir.SwitchCase{{}}}, ir.StmtLoop{}, ir.StmtBlock{},
 		ir.StmtStore{Pointer: lv, Value: lv},
 	} {
-		if stmtHasSideEffects(ir.Statement{Kind: k}, localPtrs, fn) {
+		if stmtHasSideEffects(ir.Statement{Kind: k}, fn) {
 			t.Errorf("stmtHasSideEffects(%#v) = true, want false", k)
 		}
 	}

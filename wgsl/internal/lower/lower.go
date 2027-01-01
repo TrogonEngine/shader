@@ -4848,7 +4848,7 @@ func (l *Lowerer) resolveNamedType(t *parser.NamedType) (ir.TypeHandle, error) {
 	}
 
 	// Texture types without type parameters (e.g., texture_depth_2d, texture_depth_2d_array)
-	if len(t.Name) >= 7 && t.Name[:7] == "texture" {
+	if isTextureTypeName(t.Name) {
 		imgType := l.parseTextureType(t)
 		// When encountering texture_external, generate the special param/transfer types
 		// that backends need for lowering external textures to ordinary textures.
@@ -4876,7 +4876,7 @@ func (l *Lowerer) resolveParameterizedType(t *parser.NamedType) (ir.TypeHandle, 
 	// (compact::compact with KeepUnused::Yes at the end of lower()) removes
 	// anonymous scalars only embedded in Vector/Matrix. We replicate this by
 	// registering the scalar here, and running compactTypes() after lowering.
-	if len(t.Name) == 4 && t.Name[:3] == "vec" {
+	if isVecName(t.Name) {
 		size := t.Name[3] - '0'
 		scalarType, err := l.resolveType(t.TypeParams[0])
 		if err != nil {
@@ -4895,7 +4895,7 @@ func (l *Lowerer) resolveParameterizedType(t *parser.NamedType) (ir.TypeHandle, 
 	}
 
 	// Matrix types: mat2x2<f32>, mat4x4<f32>
-	if len(t.Name) >= 3 && t.Name[:3] == "mat" {
+	if isMatName(t.Name) {
 		// Simple parsing: mat4x4 -> 4 columns, 4 rows
 		cols := t.Name[3] - '0'
 		rows := t.Name[5] - '0'
@@ -4917,7 +4917,7 @@ func (l *Lowerer) resolveParameterizedType(t *parser.NamedType) (ir.TypeHandle, 
 	}
 
 	// Texture types: texture_2d<f32>, texture_storage_2d<rgba8unorm, write>, etc.
-	if len(t.Name) >= 7 && t.Name[:7] == "texture" {
+	if isTextureTypeName(t.Name) {
 		imgType := l.parseTextureType(t)
 		if imgType.Class == ir.ImageClassExternal {
 			l.generateExternalTextureTypes()
@@ -4990,12 +4990,12 @@ func (l *Lowerer) resolveScalarFromName(typ parser.Type) (ir.ScalarType, error) 
 
 func (l *Lowerer) isBuiltinConstructor(name string) bool {
 	// vec2, vec3, vec4 (NOT vec2f, vec2i — those are short aliases)
-	if len(name) == 4 && name[:3] == "vec" {
+	if isVecName(name) {
 		return true
 	}
 	// matNxM where N,M are digits (e.g., mat2x2, mat4x3)
 	// NOT mat4x3f, mat2x2h — those are short aliases handled separately
-	if len(name) == 6 && name[:3] == "mat" && name[4] == 'x' {
+	if isMatName(name) {
 		return true
 	}
 	return name == "array"
@@ -6213,6 +6213,23 @@ func (l *Lowerer) isOpaqueResourceType(handle ir.TypeHandle) bool {
 	default:
 		return false
 	}
+}
+
+// isTextureTypeName reports whether name is one of WGSL's predeclared texture
+// types (WGSL spec, "Texture and Sampler Types"). The match is exact: any
+// other identifier, such as a function texture_lod or a struct texture_info,
+// is an ordinary name and resolves as one.
+func isTextureTypeName(name string) bool {
+	switch name {
+	case "texture_1d", "texture_2d", "texture_2d_array", "texture_3d",
+		"texture_cube", "texture_cube_array", "texture_multisampled_2d",
+		"texture_depth_2d", "texture_depth_2d_array", "texture_depth_cube",
+		"texture_depth_cube_array", "texture_depth_multisampled_2d",
+		"texture_storage_1d", "texture_storage_2d", "texture_storage_2d_array",
+		"texture_storage_3d", "texture_external":
+		return true
+	}
+	return false
 }
 
 // parseTextureType parses a texture type specification and returns an ImageType.
@@ -8562,4 +8579,17 @@ func (l *Lowerer) lowerRayQueryPointer(arg parser.Expr, target *[]ir.Statement) 
 	}
 	// If not address-of, use reference lowering
 	return l.lowerExpressionForRef(arg, target)
+}
+
+// isVecName reports whether name is vec2, vec3 or vec4: the only vector
+// type generators. Other names that start with "vec" are user names.
+func isVecName(name string) bool {
+	return len(name) == 4 && name[:3] == "vec" && name[3] >= '2' && name[3] <= '4'
+}
+
+// isMatName reports whether name is matCxR with C and R in 2..4: the only
+// matrix type generators. Other names that start with "mat" are user names.
+func isMatName(name string) bool {
+	return len(name) == 6 && name[:3] == "mat" && name[4] == 'x' &&
+		name[3] >= '2' && name[3] <= '4' && name[5] >= '2' && name[5] <= '4'
 }

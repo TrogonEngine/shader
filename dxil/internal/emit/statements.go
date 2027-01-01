@@ -453,15 +453,19 @@ func localsStoredToBlock(fn *ir.Function, block ir.Block, lvHandles map[ir.Expre
 //  3. It has no Init expression (Init locals are handled by initOnlyLocals)
 //  4. No stores to it exist inside control flow (if/loop/switch)
 //  5. No AccessIndex/Access chains reference it (only direct Load/Store)
+//  6. No load of it runs before the Store: that load reads the zero value,
+//     not the stored one. In `var v: vec4f; v += p;` the stored value itself
+//     reads v, and resolving that load to it never ended.
 func analyzeSingleStoreLocals(fn *ir.Function, mod *ir.Module) map[uint32]ir.ExpressionHandle {
 	lvHandles := buildLocalVarHandleMap(fn)
 	hasChainRef := findChainReferencedLocals(fn, lvHandles)
 	storeCount, storeValue := countTopLevelStores(fn, lvHandles)
 	nestedStored := findNestedStoredLocals(fn, lvHandles)
+	readFirst := findLocalsReadBeforeStore(fn, lvHandles)
 
 	result := make(map[uint32]ir.ExpressionHandle)
 	for varIdx, count := range storeCount {
-		if !isSingleStoreEligible(fn, mod, varIdx, count, nestedStored, hasChainRef) {
+		if readFirst[varIdx] || !isSingleStoreEligible(fn, mod, varIdx, count, nestedStored, hasChainRef) {
 			continue
 		}
 		result[varIdx] = storeValue[varIdx]
@@ -514,6 +518,41 @@ func countTopLevelStores(fn *ir.Function, lvHandles map[ir.ExpressionHandle]uint
 		}
 	}
 	return storeCount, storeValue
+}
+
+// findLocalsReadBeforeStore identifies locals with a load that is evaluated
+// before a store of the top-level body, in statement order.
+func findLocalsReadBeforeStore(fn *ir.Function, lvHandles map[ir.ExpressionHandle]uint32) map[uint32]bool {
+	read := make(map[uint32]bool)
+	readFirst := make(map[uint32]bool)
+	var markReads func(kind ir.StatementKind)
+	markReads = func(kind ir.StatementKind) {
+		if emit, ok := kind.(ir.StmtEmit); ok {
+			for h := emit.Range.Start; h < emit.Range.End && int(h) < len(fn.Expressions); h++ {
+				if load, ok := fn.Expressions[h].Kind.(ir.ExprLoad); ok {
+					if v, ok := lvHandles[load.Pointer]; ok {
+						read[v] = true
+					}
+				}
+			}
+			return
+		}
+		irutil.NestedBlocks(kind, func(b ir.Block) {
+			for i := range b {
+				markReads(b[i].Kind)
+			}
+		})
+	}
+	for i := range fn.Body {
+		if store, ok := fn.Body[i].Kind.(ir.StmtStore); ok {
+			if v, ok := lvHandles[store.Pointer]; ok && read[v] {
+				readFirst[v] = true
+			}
+			continue
+		}
+		markReads(fn.Body[i].Kind)
+	}
+	return readFirst
 }
 
 // findNestedStoredLocals identifies locals that have stores inside
@@ -4897,29 +4936,6 @@ func (e *Emitter) emitStmtRayQuery(fn *ir.Function, rq ir.StmtRayQuery) error {
 	}
 }
 
-// getRayQueryHandle returns or creates the ray query handle for a given expression.
-// On first call, allocates a ray query via dx.op.allocateRayQuery(178).
-func (e *Emitter) getRayQueryHandle(fn *ir.Function, queryExpr ir.ExpressionHandle) int {
-	if id, ok := e.rayQueryHandles[queryExpr]; ok {
-		return id
-	}
-
-	i32Ty := e.mod.GetIntType(32)
-
-	// dx.op.allocateRayQuery(i32 178, i32 0) → i32 handle
-	allocFn := e.getRayQueryAllocFunc()
-	opcodeVal := e.getIntConstID(int64(OpAllocateRayQuery))
-	flagsVal := e.getIntConstID(0) // RAY_FLAG_NONE for allocation
-	handleID := e.addCallInstr(allocFn, i32Ty, []int{opcodeVal, flagsVal})
-
-	if e.rayQueryHandles == nil {
-		e.rayQueryHandles = make(map[ir.ExpressionHandle]int)
-	}
-	e.rayQueryHandles[queryExpr] = handleID
-	_ = fn
-	return handleID
-}
-
 // emitRayQueryInitialize emits dx.op.rayQuery_TraceRayInline (179).
 // Signature: void @dx.op.rayQuery_TraceRayInline(i32 179, i32 rayQueryHandle,
 //
@@ -4927,7 +4943,10 @@ func (e *Emitter) getRayQueryHandle(fn *ir.Function, queryExpr ir.ExpressionHand
 //	float originX, float originY, float originZ,
 //	float tMin, float dirX, float dirY, float dirZ, float tMax)
 func (e *Emitter) emitRayQueryInitialize(fn *ir.Function, queryExpr ir.ExpressionHandle, init ir.RayQueryInitialize) error {
-	handleID := e.getRayQueryHandle(fn, queryExpr)
+	handleID, err := e.getRayQueryHandle(fn, queryExpr)
+	if err != nil {
+		return err
+	}
 
 	// Resolve acceleration structure handle.
 	asHandleID, err := e.resolveResourceHandle(fn, init.AccelerationStructure)
@@ -4971,7 +4990,10 @@ func (e *Emitter) emitRayQueryInitialize(fn *ir.Function, queryExpr ir.Expressio
 // emitRayQueryProceed emits dx.op.rayQuery_Proceed (180).
 // Signature: i1 @dx.op.rayQuery_Proceed(i32 180, i32 rayQueryHandle)
 func (e *Emitter) emitRayQueryProceed(fn *ir.Function, queryExpr ir.ExpressionHandle, proceed ir.RayQueryProceed) error {
-	handleID := e.getRayQueryHandle(fn, queryExpr)
+	handleID, err := e.getRayQueryHandle(fn, queryExpr)
+	if err != nil {
+		return err
+	}
 
 	proceedFn := e.getRayQueryProceedFunc()
 	i1Ty := e.mod.GetIntType(1)
@@ -4984,7 +5006,10 @@ func (e *Emitter) emitRayQueryProceed(fn *ir.Function, queryExpr ir.ExpressionHa
 
 // emitRayQueryTerminate emits dx.op.rayQuery_Abort (181).
 func (e *Emitter) emitRayQueryTerminate(fn *ir.Function, queryExpr ir.ExpressionHandle) error {
-	handleID := e.getRayQueryHandle(fn, queryExpr)
+	handleID, err := e.getRayQueryHandle(fn, queryExpr)
+	if err != nil {
+		return err
+	}
 
 	abortFn := e.getRayQueryAbortFunc()
 	voidTy := e.mod.GetVoidType()
@@ -4995,7 +5020,10 @@ func (e *Emitter) emitRayQueryTerminate(fn *ir.Function, queryExpr ir.Expression
 
 // emitRayQueryGenerateIntersection emits dx.op.rayQuery_CommitProceduralPrimitiveHit (183).
 func (e *Emitter) emitRayQueryGenerateIntersection(fn *ir.Function, queryExpr ir.ExpressionHandle, gi ir.RayQueryGenerateIntersection) error {
-	handleID := e.getRayQueryHandle(fn, queryExpr)
+	handleID, err := e.getRayQueryHandle(fn, queryExpr)
+	if err != nil {
+		return err
+	}
 
 	hitTID, err := e.emitExpression(fn, gi.HitT)
 	if err != nil {
@@ -5011,157 +5039,16 @@ func (e *Emitter) emitRayQueryGenerateIntersection(fn *ir.Function, queryExpr ir
 
 // emitRayQueryConfirmIntersection emits dx.op.rayQuery_CommitNonOpaqueTriangleHit (182).
 func (e *Emitter) emitRayQueryConfirmIntersection(fn *ir.Function, queryExpr ir.ExpressionHandle) error {
-	handleID := e.getRayQueryHandle(fn, queryExpr)
+	handleID, err := e.getRayQueryHandle(fn, queryExpr)
+	if err != nil {
+		return err
+	}
 
 	commitFn := e.getRayQueryCommitTriangleFunc()
 	voidTy := e.mod.GetVoidType()
 	opcodeVal := e.getIntConstID(int64(OpRayQueryCommitNonOpaqueTriangleHit))
 	e.addCallInstr(commitFn, voidTy, []int{opcodeVal, handleID})
 	return nil
-}
-
-// emitRayQueryGetIntersection emits various dx.op.rayQuery_* intrinsics to build
-// the RayIntersection struct from query results.
-//
-// This is called as an expression (ExprRayQueryGetIntersection), not a statement.
-// It must produce a composite struct result with all intersection fields.
-//
-//nolint:funlen // many intersection struct fields to extract
-func (e *Emitter) emitRayQueryGetIntersection(fn *ir.Function, gi ir.ExprRayQueryGetIntersection) (int, error) {
-	handleID := e.getRayQueryHandle(fn, gi.Query)
-
-	i32Ty := e.mod.GetIntType(32)
-	f32Ty := e.mod.GetFloatType(32)
-	i1Ty := e.mod.GetIntType(1)
-
-	// Choose committed vs candidate opcodes.
-	var (
-		statusOp, instanceIndexOp, instanceIDOp DXILOpcode
-		geometryIndexOp, primitiveIndexOp       DXILOpcode
-		objectRayOriginOp, objectRayDirOp       DXILOpcode
-		rayTOp                                  DXILOpcode
-		frontFaceOp                             DXILOpcode
-		baryCentricOp                           DXILOpcode
-		obj2worldOp, world2objOp                DXILOpcode
-	)
-	if gi.Committed {
-		statusOp = OpRayQueryCommittedStatus
-		instanceIndexOp = OpRayQueryCommittedInstanceIndex
-		instanceIDOp = OpRayQueryCommittedInstanceID
-		geometryIndexOp = OpRayQueryCommittedGeometryIndex
-		primitiveIndexOp = OpRayQueryCommittedPrimitiveIndex
-		objectRayOriginOp = OpRayQueryCommittedObjectRayOrigin
-		objectRayDirOp = OpRayQueryCommittedObjectRayDirection
-		rayTOp = OpRayQueryCommittedRayT
-		frontFaceOp = OpRayQueryCommittedTriangleFrontFace
-		baryCentricOp = OpRayQueryCommittedTriangleBarycentrics
-		obj2worldOp = OpRayQueryCommittedObjectToWorld3x4
-		world2objOp = OpRayQueryCommittedWorldToObject3x4
-	} else {
-		statusOp = OpRayQueryCandidateType
-		instanceIndexOp = OpRayQueryCandidateInstanceIndex
-		instanceIDOp = OpRayQueryCandidateInstanceID
-		geometryIndexOp = OpRayQueryCandidateGeometryIndex
-		primitiveIndexOp = OpRayQueryCandidatePrimitiveIndex
-		objectRayOriginOp = OpRayQueryCandidateObjectRayOrigin
-		objectRayDirOp = OpRayQueryCandidateObjectRayDirection
-		rayTOp = OpRayQueryCandidateTriangleRayT
-		frontFaceOp = OpRayQueryCandidateTriangleFrontFace
-		baryCentricOp = OpRayQueryCandidateTriangleBarycentrics
-		obj2worldOp = OpRayQueryCandidateObjectToWorld3x4
-		world2objOp = OpRayQueryCandidateWorldToObject3x4
-	}
-
-	// Helper: emit a scalar ray query call returning i32.
-	emitI32 := func(op DXILOpcode) int {
-		rqFn := e.getRayQueryScalarI32Func(op)
-		opcodeVal := e.getIntConstID(int64(op))
-		return e.addCallInstr(rqFn, i32Ty, []int{opcodeVal, handleID})
-	}
-	// Helper: emit a scalar ray query call returning f32.
-	emitF32 := func(op DXILOpcode) int {
-		rqFn := e.getRayQueryScalarF32Func(op)
-		opcodeVal := e.getIntConstID(int64(op))
-		return e.addCallInstr(rqFn, f32Ty, []int{opcodeVal, handleID})
-	}
-	// Helper: emit a component ray query call returning f32 for a vec3.
-	// Component index is i8 per dxc rayQuery_StateVector signature.
-	emitVec3F32 := func(op DXILOpcode) (int, int, int) {
-		rqFn := e.getRayQueryCompF32Func(op)
-		opcodeVal := e.getIntConstID(int64(op))
-		c0 := e.addCallInstr(rqFn, f32Ty, []int{opcodeVal, handleID, e.getI8ConstID(0)})
-		c1 := e.addCallInstr(rqFn, f32Ty, []int{opcodeVal, handleID, e.getI8ConstID(1)})
-		c2 := e.addCallInstr(rqFn, f32Ty, []int{opcodeVal, handleID, e.getI8ConstID(2)})
-		return c0, c1, c2
-	}
-	// Helper: emit 4x3 matrix (returns 12 f32 components).
-	// Row is i32, col is i8 per dxc rayQuery_StateMatrix signature.
-	emitMat4x3 := func(op DXILOpcode) [12]int {
-		rqFn := e.getRayQueryMatrixFunc(op)
-		opcodeVal := e.getIntConstID(int64(op))
-		var comps [12]int
-		for row := 0; row < 4; row++ {
-			for col := 0; col < 3; col++ {
-				rowVal := e.getIntConstID(int64(row))
-				colVal := e.getI8ConstID(int64(col))
-				comps[row*3+col] = e.addCallInstr(rqFn, f32Ty, []int{opcodeVal, handleID, rowVal, colVal})
-			}
-		}
-		return comps
-	}
-
-	// RayIntersection struct layout:
-	// kind: u32, t: f32, instance_custom_data: u32, instance_index: u32,
-	// sbt_record_offset: u32, geometry_index: u32, primitive_index: u32,
-	// barycentrics: vec2<f32>, front_face: bool,
-	// object_to_world: mat4x3<f32>, world_to_object: mat4x3<f32>
-	// Total: 7 scalars + 2 bary + 1 bool + 12 + 12 = 34 components
-	comps := make([]int, 0, 34)
-
-	// barycentrics (vec2<f32>)
-	baryFn := e.getRayQueryCompF32Func(baryCentricOp)
-	baryOp := e.getIntConstID(int64(baryCentricOp))
-	baryX := e.addCallInstr(baryFn, f32Ty, []int{baryOp, handleID, e.getI8ConstID(0)})
-	baryY := e.addCallInstr(baryFn, f32Ty, []int{baryOp, handleID, e.getI8ConstID(1)})
-
-	// front_face (bool -> i1)
-	frontFaceFn := e.getRayQueryBoolFunc(frontFaceOp)
-	frontFaceOpVal := e.getIntConstID(int64(frontFaceOp))
-	frontFaceID := e.addCallInstr(frontFaceFn, i1Ty, []int{frontFaceOpVal, handleID})
-
-	// object_to_world (mat4x3 = 12 floats)
-	o2w := emitMat4x3(obj2worldOp)
-	// world_to_object (mat4x3 = 12 floats)
-	w2o := emitMat4x3(world2objOp)
-
-	// Build flat component array.
-	comps = append(comps,
-		emitI32(statusOp),         // kind
-		emitF32(rayTOp),           // t
-		emitI32(instanceIDOp),     // instance_custom_data
-		emitI32(instanceIndexOp),  // instance_index
-		e.getIntConstID(0),        // sbt_record_offset (unavailable in inline ray query)
-		emitI32(geometryIndexOp),  // geometry_index
-		emitI32(primitiveIndexOp), // primitive_index
-		baryX, baryY,              // barycentrics
-		frontFaceID, // front_face
-	)
-	for _, c := range o2w {
-		comps = append(comps, c)
-	}
-	for _, c := range w2o {
-		comps = append(comps, c)
-	}
-
-	_ = emitVec3F32
-	_ = objectRayOriginOp
-	_ = objectRayDirOp
-
-	e.pendingComponents = comps
-	if len(comps) > 0 {
-		return comps[0], nil
-	}
-	return 0, fmt.Errorf("ray query intersection produced no components")
 }
 
 // Ray query function declarations.

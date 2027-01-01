@@ -105,6 +105,10 @@ type Options struct {
 	// OpDemoteToHelperInvocation instead of OpKill; see
 	// spirv.Options.DemoteToHelperInvocation.
 	DemoteToHelperInvocation bool
+
+	// TaskDispatchLimits, when set, replaces a larger mesh dispatch of a task
+	// shader with an empty one; see spirv.Options.TaskDispatchLimits.
+	TaskDispatchLimits *TaskDispatchLimits
 }
 
 // BindingInfo is where a resource binding goes in SPIR-V; see

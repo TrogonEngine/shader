@@ -1389,3 +1389,43 @@ fn main() -> @location(0) vec4<f32> {
 		}
 	}
 }
+
+// The instruction that samples reads both descriptors through the combined
+// image, so that id needs the mark, not only the image and the sampler.
+func TestNonUniformSampledImage(t *testing.T) {
+	for _, c := range []struct {
+		name, index, sampler string
+		want                 bool
+	}{
+		{"image differs", "slot", "one", true},
+		{"sampler differs", "0u", "many[slot]", true},
+		{"both uniform", "uni.idx", "many[uni.idx]", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			module := compileWGSLForCapabilityTest(t, `
+enable wgpu_binding_array;
+struct Uniforms { idx: u32 };
+@group(0) @binding(0) var maps: binding_array<texture_2d<f32>, 4>;
+@group(0) @binding(1) var<uniform> uni: Uniforms;
+@group(0) @binding(2) var one: sampler;
+@group(0) @binding(3) var many: binding_array<sampler, 4>;
+@fragment fn main(@location(0) @interpolate(flat) slot: u32, @location(1) uv: vec2<f32>) -> @location(0) vec4<f32> {
+    return textureSampleLevel(maps[`+c.index+`], `+c.sampler+`, uv, f32(slot));
+}`)
+			marked, combined := map[uint32]bool{}, []uint32(nil)
+			for at := 20; at+4 <= len(module); {
+				w := func(i int) uint32 { return binary.LittleEndian.Uint32(module[at+4*i:]) }
+				switch spvenums.Op(w(0) & 0xffff) {
+				case spvenums.OpDecorate:
+					marked[w(1)] = marked[w(1)] || w(2) == uint32(spvenums.DecorationNonUniform)
+				case spvenums.OpSampledImage:
+					combined = append(combined, w(2))
+				}
+				at += int(w(0)>>16) * 4
+			}
+			if len(combined) != 1 || marked[combined[0]] != c.want {
+				t.Errorf("combined images %v, marked %v, want %t", combined, marked, c.want)
+			}
+		})
+	}
+}

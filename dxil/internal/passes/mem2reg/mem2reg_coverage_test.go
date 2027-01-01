@@ -196,7 +196,6 @@ func TestCollectStoresRecursesIntoNestedControlFlow(t *testing.T) {
 	condH := appendExpr(fn, ir.Literal{Value: ir.LiteralBool(true)})
 	selH := appendExpr(fn, ir.Literal{Value: ir.LiteralI32(0)})
 
-	ptrs := buildLocalPtrMap(fn)
 	candidates := map[uint32]struct{}{0: {}, 1: {}, 2: {}, 3: {}}
 
 	loopSk := ir.StmtLoop{
@@ -228,7 +227,7 @@ func TestCollectStoresRecursesIntoNestedControlFlow(t *testing.T) {
 		},
 	}
 
-	result := collectLoopStores(&ptrs, candidates, loopSk)
+	result := collectLoopStores(fn, candidates, loopSk)
 
 	for _, varIdx := range []uint32{0, 1, 2, 3} {
 		if _, found := result[varIdx]; !found {
@@ -664,10 +663,9 @@ func TestSelectBlockCandidatesRejectsPartialMatch(t *testing.T) {
 
 	// Phase A should not promote since stores span multiple blocks.
 	ctx := &promotionContext{
-		mod:       mod,
-		fn:        fn,
-		uses:      uses,
-		localPtrs: buildLocalPtrMap(fn),
+		mod:  mod,
+		fn:   fn,
+		uses: uses,
 	}
 	localStores, localLoads := countLocalUses(ctx, (*[]ir.Statement)(&fn.Body))
 	candidates := selectBlockCandidates(ctx, localStores, localLoads)
@@ -690,10 +688,9 @@ func TestLoadHandleVarOutOfBounds(t *testing.T) {
 
 	uses := classifyLocals(mod, fn)
 	ctx := &promotionContext{
-		mod:       mod,
-		fn:        fn,
-		uses:      uses,
-		localPtrs: buildLocalPtrMap(fn),
+		mod:  mod,
+		fn:   fn,
+		uses: uses,
 	}
 
 	_, ok := loadHandleVar(ctx, 999) // out of bounds
@@ -886,10 +883,9 @@ func TestInitialValueOfWithInit(t *testing.T) {
 	fn.LocalVars[0].Init = &initH
 
 	ctx := &promotionContext{
-		mod:       mod,
-		fn:        fn,
-		uses:      []localUseInfo{{promotable: true}},
-		localPtrs: buildLocalPtrMap(fn),
+		mod:  mod,
+		fn:   fn,
+		uses: []localUseInfo{{promotable: true}},
 	}
 
 	result := initialValueOf(ctx, 0)
@@ -910,10 +906,9 @@ func TestInitialValueOfWithoutInit(t *testing.T) {
 	}
 
 	ctx := &promotionContext{
-		mod:       mod,
-		fn:        fn,
-		uses:      []localUseInfo{{promotable: true}},
-		localPtrs: buildLocalPtrMap(fn),
+		mod:  mod,
+		fn:   fn,
+		uses: []localUseInfo{{promotable: true}},
 	}
 
 	exprsBefore := len(fn.Expressions)

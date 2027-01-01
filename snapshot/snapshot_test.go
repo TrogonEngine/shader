@@ -2322,6 +2322,7 @@ var spvBuiltins = map[uint32]string{
 	36: "SubgroupSize", 38: "NumSubgroups", 40: "SubgroupId", 41: "SubgroupLocalInvocationId",
 	42: "VertexIndex", 43: "InstanceIndex",
 	4426: "DrawIndex", 4440: "ViewIndex", 5286: "BaryCoordKHR", 5287: "BaryCoordNoPerspKHR",
+	5294: "PrimitivePointIndicesEXT", 5295: "PrimitiveLineIndicesEXT", 5296: "PrimitiveTriangleIndicesEXT", 5299: "CullPrimitiveEXT",
 }
 
 var spvExecutionModes = map[uint32]string{
@@ -2436,6 +2437,12 @@ func readRustMSLConfigFrom(tomlPath string) (msl.Options, error) {
 			parts := strings.SplitN(trimmed, "=", 2)
 			if len(parts) == 2 {
 				opts.SkipLoopBounding = strings.TrimSpace(parts[1]) != "true"
+			}
+		}
+		if strings.HasPrefix(trimmed, "ray_query_initialization_tracking") {
+			parts := strings.SplitN(trimmed, "=", 2)
+			if len(parts) == 2 {
+				opts.SkipRayQueryInitTracking = strings.TrimSpace(parts[1]) != "true"
 			}
 		}
 	}

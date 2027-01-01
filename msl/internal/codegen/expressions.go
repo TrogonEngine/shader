@@ -487,9 +487,13 @@ func (w *Writer) writeCompose(compose ir.ExprCompose) error {
 		w.write("%s(", typeName)
 	}
 
+	padded := w.paddedArrays[compose.Type]
 	for i, component := range compose.Components {
 		if i > 0 {
 			w.write(", ")
+		}
+		if padded {
+			w.write("{")
 		}
 		// Insert padding initializer for struct members that have padding before them.
 		// Rust naga adds {} for each padding member in aggregate struct construction.
@@ -501,6 +505,9 @@ func (w *Writer) writeCompose(compose ir.ExprCompose) error {
 		}
 		if err := w.writeExpression(component); err != nil {
 			return err
+		}
+		if padded {
+			w.write("}")
 		}
 	}
 
@@ -538,7 +545,7 @@ func (w *Writer) writeAccess(access ir.ExprAccess) error {
 				if err := w.writeAccessIndex_restricted(access.Base, access.Index); err != nil {
 					return err
 				}
-				w.write("]")
+				w.write("]%s", w.elementSuffix(pt.Base))
 				return nil
 			}
 
@@ -571,7 +578,7 @@ func (w *Writer) writeAccess(access ir.ExprAccess) error {
 			if err := w.writeAccessIndex_restricted(access.Base, access.Index); err != nil {
 				return err
 			}
-			w.write("]")
+			w.write("]%s", w.elementSuffix(*baseHandle))
 			return nil
 		}
 	}
@@ -682,12 +689,12 @@ func (w *Writer) writeAccessIndex(access ir.ExprAccessIndex) error {
 					if err := w.writeExpression(access.Base); err != nil {
 						return err
 					}
-					w.write(").inner[%d]", access.Index)
+					w.write(").inner[%d]%s", access.Index, w.elementSuffix(pt.Base))
 				} else {
 					if err := w.writeExpression(access.Base); err != nil {
 						return err
 					}
-					w.write(".inner[%d]", access.Index)
+					w.write(".inner[%d]%s", access.Index, w.elementSuffix(pt.Base))
 				}
 				return nil
 			}
@@ -782,7 +789,7 @@ func (w *Writer) writeAccessIndex(access ir.ExprAccessIndex) error {
 			if err := w.writeExpression(access.Base); err != nil {
 				return err
 			}
-			w.write(".inner[%d]", access.Index)
+			w.write(".inner[%d]%s", access.Index, w.elementSuffix(*baseHandle))
 			return nil
 		}
 	}
@@ -1779,6 +1786,29 @@ func (w *Writer) writeMath(mathExpr ir.ExprMath) error {
 
 	// Handle special cases that don't follow the standard pattern
 	switch mathExpr.Fun {
+	case ir.MathDistance, ir.MathLength:
+		// MSL distance() and length() take vectors only, and a scalar call is
+		// ambiguous. Rust naga writes abs(a - b) and abs(a) for scalars
+		// (writer.rs, Mf::Distance and Mf::Length if scalar_argument).
+		// The operands of a - b are written non-scoped, as Rust naga's are,
+		// so a binary or ternary operand keeps its parentheses.
+		if _, ok := w.getExpressionType(mathExpr.Arg).(ir.ScalarType); ok {
+			w.write("%sabs(", Namespace)
+			if mathExpr.Fun == ir.MathDistance && mathExpr.Arg1 != nil {
+				if err := w.writeNonScoped(mathExpr.Arg); err != nil {
+					return err
+				}
+				w.write(" - ")
+				if err := w.writeNonScoped(*mathExpr.Arg1); err != nil {
+					return err
+				}
+			} else if err := w.writeExpression(mathExpr.Arg); err != nil {
+				return err
+			}
+			w.write(")")
+			return nil
+		}
+
 	case ir.MathSign:
 		// MSL sign() is only defined for float types. For signed integers,
 		// Rust naga emits: select(select(T(-1), T(1), (x > 0)), T(0), (x == 0))
@@ -3984,46 +4014,6 @@ func (w *Writer) writeRestrictedIndex(indexHandle ir.ExpressionHandle, maxIndex 
 		return err
 	}
 	w.write("), %du)", maxIndex)
-	return nil
-}
-
-// writeRayQueryGetIntersection writes a RayIntersection struct construction
-// from the Metal intersection result. Matches Rust naga MSL backend.
-func (w *Writer) writeRayQueryGetIntersection(e ir.ExprRayQueryGetIntersection) error {
-	if w.module.SpecialTypes.RayIntersection == nil {
-		return fmt.Errorf("RayIntersection type not found in module SpecialTypes")
-	}
-	typeName := w.getTypeName(*w.module.SpecialTypes.RayIntersection)
-	w.write("%s {_map_intersection_type(", typeName)
-	if err := w.writeExpression(e.Query); err != nil {
-		return err
-	}
-	w.write(".intersection.type)")
-	fields := []string{
-		"distance",
-		"user_instance_id",
-		"instance_id",
-		"",
-		"geometry_id",
-		"primitive_id",
-		"triangle_barycentric_coord",
-		"triangle_front_facing",
-		"",
-		"object_to_world_transform",
-		"world_to_object_transform",
-	}
-	for _, field := range fields {
-		w.write(", ")
-		if field == "" {
-			w.write("{}")
-		} else {
-			if err := w.writeExpression(e.Query); err != nil {
-				return err
-			}
-			w.write(".intersection.%s", field)
-		}
-	}
-	w.write("}")
 	return nil
 }
 

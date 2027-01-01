@@ -1067,7 +1067,8 @@ func blockContainsReturn(block ir.Block) bool {
 // function-local alloca. Aliased types include:
 //
 //   - Pointer types: spilling creates pointer-to-pointer, which DXIL rejects.
-//   - Image/Sampler/BindingArray types: opaque resource handles cannot be stored.
+//   - Image, sampler, acceleration structure and binding array types: opaque
+//     resource handles cannot be stored.
 //   - Aggregate value types (struct, vector, matrix, array): spilling across
 //     address spaces (e.g., workgroup → function) causes type mismatches in
 //     the emitter's GEP chains. Aliasing lets the callee access fields via
@@ -1079,7 +1080,7 @@ func shouldAliasArgType(inner ir.TypeInner) bool {
 	switch inner.(type) {
 	case ir.PointerType:
 		return true
-	case ir.ImageType, ir.SamplerType, ir.BindingArrayType:
+	case ir.ImageType, ir.SamplerType, ir.AccelerationStructureType, ir.BindingArrayType:
 		return true
 	case ir.VectorType, ir.MatrixType, ir.ArrayType, ir.StructType:
 		return true

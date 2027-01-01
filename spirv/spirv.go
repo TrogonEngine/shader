@@ -79,6 +79,7 @@ const (
 	CapabilityDerivativeControl                  Capability = 51
 	CapabilityStorageImageWriteWithoutFormat     Capability = 56
 	CapabilityDrawParameters                     Capability = 4427
+	CapabilityMeshShadingEXT                     Capability = 5283
 	CapabilityStorageBuffer16BitAccess           Capability = 4433
 	CapabilityUniformAndStorageBuffer16BitAccess Capability = 4434
 	CapabilityStorageInputOutput16               Capability = 4436
@@ -252,6 +253,23 @@ type Options struct {
 	// shaderDemoteToHelperInvocation feature (core in Vulkan 1.3), so set this
 	// only from a device that has it.
 	DemoteToHelperInvocation bool
+
+	// TaskDispatchLimits, when set, is the largest mesh dispatch a task
+	// shader may ask for (Vulkan's maxMeshWorkGroupCount and
+	// maxMeshWorkGroupTotalCount): the module replaces a larger one with an
+	// empty one, because the device's behavior is undefined there. nil
+	// writes the size the shader returned as it is. Rust naga's
+	// task_dispatch_limits.
+	TaskDispatchLimits *TaskDispatchLimits
+}
+
+// TaskDispatchLimits is the largest mesh dispatch a device runs for one task
+// workgroup.
+type TaskDispatchLimits struct {
+	// MaxPerDimension is the most workgroups along each axis.
+	MaxPerDimension uint32
+	// MaxTotal is the most workgroups in the whole dispatch.
+	MaxTotal uint32
 }
 
 // BindingInfo is where a resource goes in SPIR-V. Mirrors Rust naga's
@@ -299,10 +317,6 @@ func Compile(module *ir.Module, options Options) ([]byte, TranslationInfo, error
 	}
 	info := TranslationInfo{EntryPointNames: make(map[string]string)}
 	for _, ep := range module.EntryPoints {
-		// The backend does not write mesh and task entry points yet.
-		if ep.Stage == ir.StageMesh || ep.Stage == ir.StageTask {
-			continue
-		}
 		if sel := options.EntryPoint; sel == nil || (sel.Name == ep.Name && sel.Stage == ep.Stage) {
 			info.EntryPointNames[ep.Name] = ep.Name
 		}
@@ -314,6 +328,10 @@ func Compile(module *ir.Module, options Options) ([]byte, TranslationInfo, error
 
 // toCodegenOptions converts public Options to internal codegen Options.
 func toCodegenOptions(o Options) codegen.Options {
+	var tasks *codegen.TaskDispatchLimits
+	if l := o.TaskDispatchLimits; l != nil {
+		tasks = &codegen.TaskDispatchLimits{MaxPerDimension: l.MaxPerDimension, MaxTotal: l.MaxTotal}
+	}
 	return codegen.Options{
 		Version: codegen.Version{
 			Major: o.Version.Major,
@@ -336,6 +354,7 @@ func toCodegenOptions(o Options) codegen.Options {
 		ZeroInitializeWorkgroupMemory: o.ZeroInitializeWorkgroupMemory,
 		ClampFragDepth:                o.ClampFragDepth,
 		DemoteToHelperInvocation:      o.DemoteToHelperInvocation,
+		TaskDispatchLimits:            tasks,
 	}
 }
 

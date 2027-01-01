@@ -1,7 +1,7 @@
 package front
 
 import (
-	"sort"
+	"slices"
 
 	"github.com/trogonengine/shader/ir"
 	"github.com/trogonengine/shader/spirv/internal/spvenums"
@@ -10,7 +10,7 @@ import (
 // parseFunction parses one OpFunction through OpFunctionEnd into
 // Module.Functions, and records the entry point that uses it for its wrapper.
 func (p *parser) parseFunction() error {
-	p.lookupExpression = make(map[uint32]lookupExpression)
+	p.lookupExpression.reset()
 
 	resultTypeID, err := p.next()
 	if err != nil {
@@ -108,7 +108,7 @@ func (p *parser) parseFunction() error {
 	// IR reference comparison sees that order.
 	for i, param := range parameters {
 		handle := appendExpression(&fn, ir.ExprFunctionArgument{Index: uint32(i)})
-		p.lookupExpression[param.id] = lookupExpression{handle: handle, typeID: param.typeID}
+		p.lookupExpression.set(param.id, lookupExpression{handle: handle, typeID: param.typeID})
 	}
 	fs.parameterSampling = make([]samplingFlags, len(fn.Arguments))
 
@@ -215,15 +215,13 @@ func (p *parser) makeExpressionStorage(fs *functionState) error {
 	if p.storageExpressions > maxStorageExpressions {
 		return errTooManyStorageExpressions(p.storageExpressions)
 	}
-	variableIDs := make([]uint32, 0, len(p.lookupVariable))
-	for id := range p.lookupVariable {
-		variableIDs = append(variableIDs, id)
-	}
-	sort.Slice(variableIDs, func(i, j int) bool { return variableIDs[i] < variableIDs[j] })
-	for _, id := range variableIDs {
+	p.variableIDs = sortedIDs(p.variableIDs, p.lookupVariable)
+	p.constantIDs = sortedIDs(p.constantIDs, p.lookupConstant)
+	fs.fn.Expressions = slices.Grow(fs.fn.Expressions, stored)
+	for _, id := range p.variableIDs {
 		variable := p.lookupVariable[id]
 		handle := appendExpression(fs.fn, ir.ExprGlobalVariable{Variable: variable.handle})
-		p.lookupExpression[id] = lookupExpression{handle: handle, typeID: variable.typeID}
+		p.lookupExpression.set(id, lookupExpression{handle: handle, typeID: variable.typeID})
 		if variable.sampler != nil {
 			// The sampler half of a combined image sampler has no SPIR-V id of
 			// its own; its expression is created here so a load of the
@@ -235,17 +233,27 @@ func (p *parser) makeExpressionStorage(fs *functionState) error {
 		}
 	}
 
-	constantIDs := make([]uint32, 0, len(p.lookupConstant))
-	for id := range p.lookupConstant {
-		constantIDs = append(constantIDs, id)
-	}
-	sort.Slice(constantIDs, func(i, j int) bool { return constantIDs[i] < constantIDs[j] })
-	for _, id := range constantIDs {
+	for _, id := range p.constantIDs {
 		constant := p.lookupConstant[id]
 		handle := appendExpression(fs.fn, constant.kind.expressionKind())
-		p.lookupExpression[id] = lookupExpression{handle: handle, typeID: constant.typeID}
+		p.lookupExpression.set(id, lookupExpression{handle: handle, typeID: constant.typeID})
 	}
 	return nil
+}
+
+// sortedIDs returns the ids of table in ascending order. ids is the result of
+// the call before: entries are only ever added to a table, so while the count
+// is the same it still holds, and the functions of a module share one sort.
+func sortedIDs[V any](ids []uint32, table map[uint32]V) []uint32 {
+	if len(ids) == len(table) {
+		return ids
+	}
+	ids = ids[:0]
+	for id := range table {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	return ids
 }
 
 // appendPhiStores emits the stores that complete every phi: each predecessor
@@ -256,7 +264,7 @@ func (p *parser) appendPhiStores(fs *functionState) error {
 	for _, phi := range fs.phis {
 		phiPointer := appendExpression(fs.fn, ir.ExprLocalVariable{Variable: phi.local})
 		for _, source := range phi.expressions {
-			lookup, ok := p.lookupExpression[source.id]
+			lookup, ok := p.lookupExpression.get(source.id)
 			if !ok {
 				return errInvalidID(source.id)
 			}
@@ -307,7 +315,7 @@ func (p *parser) appendPhiStores(fs *functionState) error {
 
 // lookupExpr returns the expression table entry of an id.
 func (p *parser) lookupExpr(id uint32) (lookupExpression, error) {
-	lookup, ok := p.lookupExpression[id]
+	lookup, ok := p.lookupExpression.get(id)
 	if !ok {
 		return lookupExpression{}, errInvalidID(id)
 	}
@@ -325,7 +333,7 @@ func (p *parser) handleOf(id uint32, fs *functionState, consumer *emitter, block
 
 // storeExpression records the expression one instruction produced.
 func (p *parser) storeExpression(id, typeID uint32, blockID uint32, handle ir.ExpressionHandle) {
-	p.lookupExpression[id] = lookupExpression{handle: handle, typeID: typeID, blockID: blockID}
+	p.lookupExpression.set(id, lookupExpression{handle: handle, typeID: typeID, blockID: blockID})
 }
 
 // flushBeforeStatement puts the expressions collected so far into an Emit
@@ -2196,15 +2204,25 @@ func (p *parser) extInst(inst instruction, fs *functionState, consumer *emitter,
 	if err := inst.expect(5 + uint16(argumentCount)); err != nil {
 		return err
 	}
+	kind, signed := glslStd450Signedness(spvenums.GlslStd450(instructionID))
 	arguments := make([]ir.ExpressionHandle, 0, argumentCount)
 	for range argumentCount {
 		argumentID, err := p.next()
 		if err != nil {
 			return err
 		}
-		handle, err := p.handleOf(argumentID, fs, consumer, block, bodyIdx)
+		lookup, err := p.lookupExpr(argumentID)
 		if err != nil {
 			return err
+		}
+		handle, err := p.getExprHandle(argumentID, lookup, fs, consumer, block, bodyIdx)
+		if err != nil {
+			return err
+		}
+		if signed {
+			if handle, err = p.castToKind(fs, handle, lookup.typeID, kind); err != nil {
+				return err
+			}
 		}
 		arguments = append(arguments, handle)
 	}
@@ -2218,8 +2236,45 @@ func (p *parser) extInst(inst instruction, fs *functionState, consumer *emitter,
 	if len(arguments) > 3 {
 		expression.Arg3 = &arguments[3]
 	}
-	p.storeExpression(resultID, resultTypeID, blockID, appendExpression(fs.fn, expression))
+	result := appendExpression(fs.fn, expression)
+	if signed {
+		resultKind, err := p.expressionScalarKind(resultTypeID)
+		if err != nil {
+			return err
+		}
+		if resultKind != kind {
+			result = appendExpression(fs.fn, ir.ExprAs{Expr: result, Kind: resultKind})
+		}
+	}
+	p.storeExpression(resultID, resultTypeID, blockID, result)
 	return nil
+}
+
+// glslStd450Signedness is the integer kind a GLSL.std.450 instruction reads
+// its operands as, if it is one whose name gives it: SMin compares as
+// signed, UMin as unsigned, whatever the signedness of the operand and
+// result types, which SPIR-V lets differ (naga's own SPIR-V writes UMin of
+// a signed index for a restricted access).
+func glslStd450Signedness(op spvenums.GlslStd450) (ir.ScalarKind, bool) {
+	switch op {
+	case spvenums.GlslStd450SAbs, spvenums.GlslStd450SSign, spvenums.GlslStd450SMin,
+		spvenums.GlslStd450SMax, spvenums.GlslStd450SClamp, spvenums.GlslStd450FindSMsb:
+		return ir.ScalarSint, true
+	case spvenums.GlslStd450UMin, spvenums.GlslStd450UMax, spvenums.GlslStd450UClamp,
+		spvenums.GlslStd450FindUMsb:
+		return ir.ScalarUint, true
+	}
+	return 0, false
+}
+
+// castToKind bitcasts handle, an expression of type typeID, to kind if its
+// scalar kind is another.
+func (p *parser) castToKind(fs *functionState, handle ir.ExpressionHandle, typeID uint32, kind ir.ScalarKind) (ir.ExpressionHandle, error) {
+	have, err := p.expressionScalarKind(typeID)
+	if err != nil || have == kind {
+		return handle, err
+	}
+	return appendExpression(fs.fn, ir.ExprAs{Expr: handle, Kind: kind}), nil
 }
 
 // derivative parses one of the OpDPdx family.

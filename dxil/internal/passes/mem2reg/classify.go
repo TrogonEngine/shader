@@ -5,11 +5,16 @@ import (
 	"github.com/trogonengine/shader/ir"
 )
 
-// localPtr maps every ExpressionHandle whose Kind is
-// ExprLocalVariable{i} to the variable index i. Built once per
-// function so the rest of the pass can ask "is this handle a local-
-// var pointer?" in O(1).
-type localPtr map[ir.ExpressionHandle]uint32
+// localVarOf reports the variable index i when expression h of fn is
+// ExprLocalVariable{i}. It answers the pass's "is this handle a
+// local-var pointer?" question directly, with no per-function map.
+func localVarOf(fn *ir.Function, h ir.ExpressionHandle) (uint32, bool) {
+	if int(h) >= len(fn.Expressions) {
+		return 0, false
+	}
+	lv, ok := fn.Expressions[h].Kind.(ir.ExprLocalVariable)
+	return uint32(lv.Variable), ok
+}
 
 // localUseInfo accumulates per-variable analysis used by the
 // rewrite phase to decide whether to promote each LocalVariable
@@ -69,8 +74,6 @@ func classifyLocals(mod *ir.Module, fn *ir.Function) []localUseInfo {
 		return uses
 	}
 
-	localPtrs := buildLocalPtrMap(fn)
-
 	// After inlining, dead ExprLoad expressions may exist that reference
 	// local-var handles but are outside any StmtEmit range (they are
 	// template copies from the inliner's arg-spill pattern). These dead
@@ -80,8 +83,8 @@ func classifyLocals(mod *ir.Module, fn *ir.Function) []localUseInfo {
 	// live loads are counted, enabling Phase A direct promotion.
 	emitted := collectEmittedHandles(fn)
 
-	classifyExpressions(fn, localPtrs, uses, emitted)
-	classifyStatements(fn.Body, localPtrs, uses)
+	classifyExpressions(fn, uses, emitted)
+	classifyStatements(fn, fn.Body, uses)
 
 	// Build per-variable fast-lookup load sets.
 	for v := range uses {
@@ -105,18 +108,6 @@ func classifyLocals(mod *ir.Module, fn *ir.Function) []localUseInfo {
 	return uses
 }
 
-// buildLocalPtrMap returns the set of expression handles that name
-// a LocalVariable pointer.
-func buildLocalPtrMap(fn *ir.Function) localPtr {
-	m := make(localPtr, len(fn.LocalVars))
-	for h, expr := range fn.Expressions {
-		if lv, ok := expr.Kind.(ir.ExprLocalVariable); ok {
-			m[ir.ExpressionHandle(h)] = uint32(lv.Variable)
-		}
-	}
-	return m
-}
-
 // classifyExpressions walks every expression in fn.Expressions and
 // classifies references to local-var handles. The only legal form
 // is ExprLoad{Pointer: <lv handle>}; any other reference disqualifies
@@ -133,26 +124,34 @@ func buildLocalPtrMap(fn *ir.Function) localPtr {
 // Non-load disqualifying references are checked regardless of Emit
 // coverage because they represent address-taken or aliased uses that
 // prevent promotion entirely.
-func classifyExpressions(fn *ir.Function, localPtrs localPtr, uses []localUseInfo, emitted map[ir.ExpressionHandle]bool) {
-	for h, expr := range fn.Expressions {
-		hh := ir.ExpressionHandle(h)
-		load, isLoad := expr.Kind.(ir.ExprLoad)
-		irutil.ExprHandles(expr.Kind, func(operand ir.ExpressionHandle) {
-			v, isLocal := localPtrs[operand]
-			if !isLocal {
-				return
+func classifyExpressions(fn *ir.Function, uses []localUseInfo, emitted map[ir.ExpressionHandle]bool) {
+	// One visitor for the whole arena: a closure made per expression was
+	// the largest single allocation of a DXIL compile.
+	var (
+		h      ir.ExpressionHandle
+		load   ir.ExprLoad
+		isLoad bool
+	)
+	visit := func(operand ir.ExpressionHandle) {
+		v, isLocal := localVarOf(fn, operand)
+		if !isLocal {
+			return
+		}
+		if isLoad && operand == load.Pointer {
+			// Only count loads that are inside an Emit range.
+			if emitted[h] {
+				uses[v].loadHandles = append(uses[v].loadHandles, h)
 			}
-			if isLoad && operand == load.Pointer {
-				// Only count loads that are inside an Emit range.
-				if emitted[hh] {
-					uses[v].loadHandles = append(uses[v].loadHandles, hh)
-				}
-				return
-			}
-			// Any other referencer (Access, AccessIndex, Compose,
-			// math op, ...) is a disqualifying use.
-			uses[v].promotable = false
-		})
+			return
+		}
+		// Any other referencer (Access, AccessIndex, Compose,
+		// math op, ...) is a disqualifying use.
+		uses[v].promotable = false
+	}
+	for i := range fn.Expressions {
+		h = ir.ExpressionHandle(i)
+		load, isLoad = fn.Expressions[i].Kind.(ir.ExprLoad)
+		irutil.ExprHandles(fn.Expressions[i].Kind, visit)
 	}
 }
 
@@ -161,23 +160,33 @@ func classifyExpressions(fn *ir.Function, localPtrs localPtr, uses []localUseInf
 // by a statement (an operand other than a store's pointer: an atomic's
 // pointer, an image's, a call argument, a returned or stored pointer, ...)
 // disqualifies the variable.
-func classifyStatements(block ir.Block, localPtrs localPtr, uses []localUseInfo) {
-	for i := range block {
-		kind := block[i].Kind
-		store, isStore := kind.(ir.StmtStore)
-		irutil.StmtExprHandles(kind, func(operand ir.ExpressionHandle) {
-			v, isLocal := localPtrs[operand]
-			if !isLocal {
-				return
-			}
-			if isStore && operand == store.Pointer {
-				uses[v].storeCount++
-				return
-			}
-			uses[v].promotable = false
-		})
-		irutil.NestedBlocks(kind, func(b ir.Block) { classifyStatements(b, localPtrs, uses) })
+func classifyStatements(fn *ir.Function, block ir.Block, uses []localUseInfo) {
+	// One visitor for the whole tree, as in classifyExpressions.
+	var (
+		store   ir.StmtStore
+		isStore bool
+	)
+	visit := func(operand ir.ExpressionHandle) {
+		v, isLocal := localVarOf(fn, operand)
+		if !isLocal {
+			return
+		}
+		if isStore && operand == store.Pointer {
+			uses[v].storeCount++
+			return
+		}
+		uses[v].promotable = false
 	}
+	var walk func(b ir.Block)
+	walk = func(b ir.Block) {
+		for i := range b {
+			kind := b[i].Kind
+			store, isStore = kind.(ir.StmtStore)
+			irutil.StmtExprHandles(kind, visit)
+			irutil.NestedBlocks(kind, walk)
+		}
+	}
+	walk(block)
 }
 
 // isPromotableLocal reports whether the local variable's declared type
@@ -207,7 +216,7 @@ func isPromotableLocal(mod *ir.Module, lv *ir.LocalVariable) bool {
 // range are dead template copies and should not participate in
 // Phase A promotion decisions.
 func collectEmittedHandles(fn *ir.Function) map[ir.ExpressionHandle]bool {
-	m := make(map[ir.ExpressionHandle]bool)
+	m := make(map[ir.ExpressionHandle]bool, len(fn.Expressions))
 	collectEmitsInBlock(fn.Body, m)
 	return m
 }

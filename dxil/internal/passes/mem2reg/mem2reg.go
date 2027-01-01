@@ -91,10 +91,9 @@ func Run(mod *ir.Module, fn *ir.Function) error {
 	}
 
 	ctx := &promotionContext{
-		mod:       mod,
-		fn:        fn,
-		uses:      uses,
-		localPtrs: buildLocalPtrMap(fn),
+		mod:  mod,
+		fn:   fn,
+		uses: uses,
 	}
 	// Phase A: single-block promotion (no phi). Handles the easy
 	// cases without touching control flow and produces ssa.Alias
@@ -127,10 +126,9 @@ func Run(mod *ir.Module, fn *ir.Function) error {
 		return nil
 	}
 	ctx2 := &promotionContext{
-		mod:       mod,
-		fn:        fn,
-		uses:      uses2,
-		localPtrs: buildLocalPtrMap(fn),
+		mod:  mod,
+		fn:   fn,
+		uses: uses2,
 	}
 	promoteStructured(ctx2)
 	return nil

@@ -188,6 +188,9 @@ const (
 	OpRayQueryCommittedObjectRayOrigin              DXILOpcode = 211
 	OpRayQueryCommittedObjectRayDirection           DXILOpcode = 212
 
+	OpRayQueryCandidateInstanceContributionToHitGroupIndex DXILOpcode = 214
+	OpRayQueryCommittedInstanceContributionToHitGroupIndex DXILOpcode = 215
+
 	// Mesh shader operations.
 	OpSetMeshOutputCounts  DXILOpcode = 168
 	OpEmitIndices          DXILOpcode = 169
