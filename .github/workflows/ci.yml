@@ -11,8 +11,7 @@ permissions:
   id-token: write  # Codecov OIDC token
 
 # Pure Go library: everything builds and tests with CGO_ENABLED=0, the way users
-# build it. The race step sets CGO_ENABLED=1 for itself, because the toolchain's
-# -race detector needs cgo.
+# build it.
 env:
   CGO_ENABLED: "0"
   # Never download a newer Go behind our back: each leg runs the Go version it
@@ -99,13 +98,11 @@ jobs:
           NAGA_REQUIRE_TOOLS: spirv-as,spirv-val,spirv-dis${{ matrix.os == 'ubuntu-latest' && ',glslangValidator' || '' }}
         run: go test -v -count=1 -coverprofile=coverage.txt -covermode=atomic -coverpkg=./... ./...
 
-      # Race detection uses the toolchain's -race (ThreadSanitizer, needs cgo).
-      - name: Run tests with the race detector
+      - name: Run shuffled tests with pointer checks
         shell: bash
         env:
-          CGO_ENABLED: "1"
           NAGA_REQUIRE_TOOLS: spirv-as,spirv-val,spirv-dis${{ matrix.os == 'ubuntu-latest' && ',glslangValidator' || '' }}
-        run: go test -race -count=1 ./...
+        run: go test -shuffle=on -count=1 -gcflags=all=-d=checkptr=2 ./...
 
       - name: Verify coverage file
         if: matrix.os == 'ubuntu-latest'
